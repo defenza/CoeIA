@@ -1,0 +1,10 @@
+{
+  "nota": "Cada persona escribe y lee su respuesta; el CoE (Editores y dueño) lee todas. Tal como está declarado en claude.ai.",
+  "capabilities": {
+    "db": { "rules": [
+      { "path": "respuestas", "read": "admin", "write": "admin" },
+      { "path": "respuestas/{self}", "read": "interact", "write": "interact" }
+    ] },
+    "user": { "scopes": ["profile"] }
+  }
+}

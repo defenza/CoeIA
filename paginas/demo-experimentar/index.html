@@ -4047,7 +4047,7 @@ function renderTablero(cont) {
   const seccion = (titulo, lista, ayuda, abierta = true) => {
     if (!lista.length) return;
     const tarjetas = el('div', { class: 'tarjetas' }, ...lista.map((i) => tarjetaCoe(i, c)));
-    if (abierta) panel.append(el('h3', { class: 'grupo-coe', text: `${titulo} (${lista.length})` }), ayuda ? el('p', { class: 'status', text: ayuda }) : null, tarjetas);
+    if (abierta) panel.append(el('h3', { class: 'grupo-coe', text: `${titulo} (${lista.length})` }), ...(ayuda ? [el('p', { class: 'status', text: ayuda })] : []), tarjetas);
     else panel.append(el('details', { class: 'reglas' }, el('summary', { text: `${titulo} (${lista.length})` }), tarjetas));
   };
   seccion('Piden acción', accion, 'Atrasadas, detenidas, con ayuda pedida o con el contacto de mitad pendiente.');

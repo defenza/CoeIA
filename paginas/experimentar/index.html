@@ -106,7 +106,7 @@ details.reglas{margin-top:16px;font-size:14px}details.reglas summary{cursor:poin
 .exphead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px}
 .exphead h2{font-family:var(--f-display);font-size:18px;margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cajon{margin-bottom:12px}.cajon h3{font-family:var(--f-display);font-size:15px;margin:0 0 4px}
-.etapas{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.etapas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:12px}
 .etapa{display:flex;flex-direction:column;gap:5px;align-items:stretch;background:none;border:0;padding:4px 0;cursor:pointer;font:600 12px var(--f-body);color:var(--muted);text-align:left}
 .etapa .barra{height:6px;border-radius:3px;background:var(--line)}
 .etapa.hecha .barra{background:var(--ok)}.etapa.actual .barra{background:var(--accent);box-shadow:inset 0 0 0 1px var(--warn)}
@@ -155,6 +155,12 @@ ul.condiciones li b{display:inline}
 .veredicto{border-radius:8px;padding:14px 16px;margin:0 0 12px;font-size:14px}
 .veredicto b{display:block;font-family:var(--f-display);font-size:20px;margin-bottom:2px}
 .veredicto.confirmada{background:var(--ok-bg);color:var(--ok)}.veredicto.rechazada{background:var(--bad-bg);color:var(--bad)}.veredicto.sin_concluir{background:var(--warn-bg);color:var(--warn)}
+.prueba-meds{margin:10px 0}
+.tarjeta.alerta{border-color:var(--warn);box-shadow:inset 3px 0 0 var(--warn)}
+.grupo-coe{font-family:var(--f-display);font-size:15px;margin:18px 0 2px}
+.tarjeta .motivo{margin:0;font-size:14px}
+.tablero .tarjetas{margin-top:8px}
+.prueba-meds table{min-width:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 
@@ -190,6 +196,7 @@ ul.condiciones li b{display:inline}
       <div class="seg" role="group" aria-label="Qué experimentos ver">
         <button type="button" id="tabCurso" class="on" aria-pressed="true">En curso</button>
         <button type="button" id="tabBanco" aria-pressed="false">Banco de casos</button>
+        <button type="button" id="tabCoe" aria-pressed="false" hidden>Tablero del CoE</button>
       </div>
       <button class="btn pri" id="nuevo" type="button">Nuevo experimento</button>
     </div>
@@ -802,11 +809,27 @@ NUCLEO.ETAPAS = {
             },
             {
               "id": "d_herramienta",
-              "tipo": "texto_corto",
-              "pregunta": "¿Con qué herramienta de IA? Si aún no sabes, escribe «no sé».",
-              "ejemplo": "la herramienta institucional",
+              "tipo": "opcion",
+              "pregunta": "¿Con qué herramienta de IA? Son las que habilita el CoE de IA.",
+              "opciones": [
+                { "v": "Chatmigo", "t": "Chatmigo" },
+                { "v": "ChatGPT", "t": "ChatGPT" },
+                { "v": "Microsoft Copilot", "t": "Microsoft Copilot" },
+                { "v": "Gemini", "t": "Gemini" },
+                { "v": "otra", "t": "Otra: el CoE debe habilitarla antes de la prueba" },
+                { "v": "no sé", "t": "Todavía no sé" }
+              ],
               "admite_no_se": true,
               "requerido": true
+            },
+            {
+              "id": "d_herramienta_cual",
+              "tipo": "texto_corto",
+              "pregunta": "¿Cuál herramienta?",
+              "ejemplo": "el asistente que ya usa la oficina",
+              "filtrar_datos": true,
+              "requerido": true,
+              "visible_si": { "campo": "d_herramienta", "igual": "otra" }
             },
             {
               "id": "prompt_base",
@@ -1041,7 +1064,11 @@ NUCLEO.CONFIG = {
   "horas_protegidas": 2,
   "horas_aviso_incidente": 24,
   "calidad_min_sin_base": 3.5,
-  "meta_debil": 0.1
+  "meta_debil": 0.1,
+  "cupo_prueba": 5,
+  "dias_arranque": 2,
+  "dias_mitad": 3,
+  "dias_sin_medicion": 3
 };
 NUCLEO.BANCO = {
  "fuente": "Banco de casos de uso internos de IA, CoE IA Uniandes (portafolio web). Sin nombres ni correos de personas.",
@@ -1557,7 +1584,18 @@ const CONFIG_POR_DEFECTO = Object.freeze({
   horas_aviso_incidente: 24,
   calidad_min_sin_base: 3.5,
   meta_debil: 0.1,
+  cupo_prueba: 5,
+  dias_arranque: 2,
+  dias_mitad: 3,
+  dias_sin_medicion: 3,
 });
+
+/** Herramienta en palabras: si es «otra», dice cuál. */
+function textoHerramienta(dis = {}) {
+  if (dis.d_herramienta !== 'otra') return dis.d_herramienta;
+  const cual = String(dis.d_herramienta_cual || '').trim();
+  return cual ? `${cual} (por habilitar)` : 'otra, por definir';
+}
 
 class ErrorValidacion extends Error {
   constructor(errores) {
@@ -1916,7 +1954,7 @@ function veredicto(propuesta, hip = {}, config = CONFIG_POR_DEFECTO) {
   return { estado: ok ? 'confirmada' : 'rechazada', titulo: ok ? 'Hipótesis confirmada' : 'Hipótesis rechazada', detalle: cifras + calidad };
 }
 
-Object.assign(NUCLEO, { CONFIG_POR_DEFECTO, ErrorValidacion, numero, listaNumeros, validarParametros, decidir, duracionSemanas, slug, minutosDeTexto, pctDeTexto, TEXTO_DATOS, TEXTO_ALCANCE, METRICAS, inferirMetrica, valorDeTexto, lineaBase, lecturaMeta, valorMeta, northStar, preguntaMetrica, listaTexto, TEXTO_COMPARA, borradores, revisionHipotesis, veredicto });
+Object.assign(NUCLEO, { CONFIG_POR_DEFECTO, textoHerramienta, ErrorValidacion, numero, listaNumeros, validarParametros, decidir, duracionSemanas, slug, minutosDeTexto, pctDeTexto, TEXTO_DATOS, TEXTO_ALCANCE, METRICAS, inferirMetrica, valorDeTexto, lineaBase, lecturaMeta, valorMeta, northStar, preguntaMetrica, listaTexto, TEXTO_COMPARA, borradores, revisionHipotesis, veredicto });
 })();
 
 // ---- core/filtro-datos.mjs ----
@@ -2162,6 +2200,7 @@ function revisionParametros({ config = CONFIG_POR_DEFECTO, hipotesis: hip = {}, 
     const porPersona = (usos * duracionSemanas(usos, config)) / vol;
     if (porPersona < 5) fuera(`se esperan unos ${Math.round(porPersona)} usos por persona en toda la prueba: muy pocos para medir.`, 'Haz la tarea más veces o reduce las personas.', 'd_usos_semana');
   }
+  if (dis.d_herramienta === 'otra') fuera('la herramienta no está en la lista del CoE de IA.', 'El CoE debe habilitarla antes de empezar la prueba.', 'd_herramienta');
   if (noSe(dis.d_herramienta)) fuera('la herramienta de IA todavía no está definida.', 'Consigue una herramienta habilitada antes del primer uso con datos reales.', 'd_herramienta');
   for (const o of (revisionFicha?.observaciones || []).filter((x) => x.tipo === 'critica')) fuera(`la revisión de la ficha marcó como crítico: ${o.texto}`, '');
   return out;
@@ -2172,7 +2211,7 @@ Object.assign(NUCLEO, { visible, pasosVisibles, evaluarEtapa, parametros, propue
 
 // ---- core/plantillas.mjs ----
 (() => {
-const { northStar, lecturaMeta, METRICAS, TEXTO_DATOS, TEXTO_ALCANCE, TEXTO_COMPARA } = NUCLEO;
+const { northStar, lecturaMeta, METRICAS, TEXTO_DATOS, TEXTO_ALCANCE, TEXTO_COMPARA, textoHerramienta } = NUCLEO;
 // Formato de los archivos de salida. El artefacto los exporta y el plugin los escribe.
 // Mismo formato en ambos para que un caso empezado en uno se pueda continuar en el otro.
 
@@ -2273,7 +2312,7 @@ function fichaMd(exp = {}, pro = {}, hip = {}, dis = {}, duracion = null) {
   const ns = northStar(hip);
   return `# Ficha del experimento
 
-Para informar al Frente de experimentación. No requiere aprobación.
+Para informar al CoE de IA. No requiere aprobación.
 
 - **Experimento:** ${v(exp.id)} · ${v(exp.titulo)}
 - **Unidad o rol:** ${v(pro.slug_origen)}
@@ -2285,7 +2324,7 @@ Para informar al Frente de experimentación. No requiere aprobación.
 - **Información:** ${v(TEXTO_DATOS[dis.d_color])}
 - **Alcance:** ${v(TEXTO_ALCANCE[dis.d_nivel])}
 - **Acuerdo del jefe:** ${v(dis.visto_bueno)}
-- **Herramienta:** ${v(dis.d_herramienta)}
+- **Herramienta:** ${v(textoHerramienta(dis))}
 - **Revisión:** ${v(dis.d_control)}
 - **Cómo se hará:** ${v(dis.d_pasos)}
 - **Se compara con:** ${v(TEXTO_COMPARA[dis.d_compara])}
@@ -2354,7 +2393,7 @@ Experimento ${v(exp.id)} · iteración ${exp.iteracion ?? 1}
 - **Hipótesis:** ${v(hip.hipotesis_texto)}
 - **Pregunta:** ${v(hip.necesitamos_saber)}
 - **Veredicto:** ${veredicto ? `${veredicto.titulo}. ${veredicto.detalle}` : 'pendiente'}
-- **Diseño:** ${v(TEXTO_DATOS[dis.d_color])} · ${v(TEXTO_ALCANCE[dis.d_nivel])} · ${v(dis.d_herramienta)}
+- **Diseño:** ${v(TEXTO_DATOS[dis.d_color])} · ${v(TEXTO_ALCANCE[dis.d_nivel])} · ${v(textoHerramienta(dis))}
 - **Instrucción:** ${v(dis.prompt_base, 'sin instrucción fija')}
 - **Resultados:** ${METRICAS[lecturaMeta(hip).metrica].medida}: sin IA ${dec(val.promedio_as_is)} · con IA ${dec(val.promedio_to_be)} · cambio ${pct(val.mejora)}${val.base === 'estimada' ? ' (línea base estimada)' : ''}${val.calidad_to_be != null ? ` · calidad ${val.calidad_as_is != null ? `${dec(val.calidad_as_is)} → ` : 'con IA '}${dec(val.calidad_to_be)}` : ''} · uso ${pct(val.uso)}
 ${exp.parametros?.length ? `- **Fuera de parámetros al diseñar:** ${exp.parametros.map((t) => t.replace(/^Fuera de parámetros: /, '')).join(' · ')}
@@ -2424,7 +2463,20 @@ Nos gustaría conocer al equipo del caso para ver si podemos sumarnos o reutiliz
 `;
 }
 
-Object.assign(NUCLEO, { estadoMd, casoReferenciaMd, problemaMd, hipotesisMd, promptBaseMd, fichaMd, borradorRevisionDatosMd, medicionMd, cierreMd, bancoCasoMd, borradorIncidenteMd, borradorComiteMd, cierreSumadoMd, borradorContactoCoeMd });
+function borradorAyudaCoeMd(exp = {}, ayuda = {}, herramienta = '') {
+  const TIPO = { herramienta: 'herramienta', tecnica: 'ayuda técnica', metodo: 'metodología' };
+  return `# Borrador: solicitud de ayuda al CoE de IA
+
+Lo envía una persona por el canal oficial. La herramienta no envía nada.
+
+Experimento ${v(exp.id)} · ${v(exp.titulo)}
+Herramienta: ${v(herramienta)}
+
+Estamos en la prueba y necesitamos ${v(TIPO[ayuda.tipo], 'ayuda')}: ${v(ayuda.texto)}
+`;
+}
+
+Object.assign(NUCLEO, { estadoMd, casoReferenciaMd, problemaMd, hipotesisMd, promptBaseMd, fichaMd, borradorRevisionDatosMd, medicionMd, cierreMd, bancoCasoMd, borradorIncidenteMd, borradorComiteMd, cierreSumadoMd, borradorContactoCoeMd, borradorAyudaCoeMd });
 })();
 
 // ---- core/casos.mjs ----
@@ -2550,7 +2602,7 @@ Object.assign(NUCLEO, { normalizar, palabras, textoExperimento, buscarCasos, cas
 // Entregables del diseño: un one page del experimento y un IA Canvas explicativo.
 // Cada uno es un HTML de una sola página, sin dependencias, listo para imprimir o guardar como PDF.
 // Lo usan el artefacto (descarga al final de Diseño) y el plugin.
-const { northStar, numero, duracionSemanas, TEXTO_DATOS, TEXTO_ALCANCE, TEXTO_COMPARA, CONFIG_POR_DEFECTO } = NUCLEO;
+const { northStar, numero, duracionSemanas, TEXTO_DATOS, TEXTO_ALCANCE, TEXTO_COMPARA, CONFIG_POR_DEFECTO, textoHerramienta } = NUCLEO;
 /** Escapa texto para insertarlo en HTML: todo lo que escribe la persona pasa por aquí. */
 function esc(x) {
   return String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -2633,7 +2685,7 @@ function onePageHtml(d) {
 </div></section>
 <section class="b ancho"><h2>Plan del experimento</h2><p class="pasos">${val(dis.d_pasos)}</p><p class="meta">Se compara con: ${val(TEXTO_COMPARA[dis.d_compara])} · Mide: ${val(dis.d_mide)} · Califica: ${val(dis.d_califica)} · Empieza: ${val(dis.d_inicio)}</p><p class="meta">Calidad: ${val(dis.d_rubrica)}</p></section>
 <section class="b"><h2>Causa y supuesto</h2><p>${val(hip.hip_causa)}. Tendría que ser cierto que: ${val(hip.hip_supuesto)}.</p></section>
-<section class="b"><h2>Herramienta y datos</h2><p>${val(dis.d_herramienta)} · ${val(TEXTO_DATOS[dis.d_color])} · ${val(TEXTO_ALCANCE[dis.d_nivel])}</p></section>
+<section class="b"><h2>Herramienta y datos</h2><p>${val(textoHerramienta(dis))} · ${val(TEXTO_DATOS[dis.d_color])} · ${val(TEXTO_ALCANCE[dis.d_nivel])}</p></section>
 <section class="b ancho"><h2>Se detiene si</h2><p>${val(dis.d_detencion)}</p></section>
 <section class="b ancho"><h2>Cómo se decide al final</h2><ul class="regla">
 <li>Integrar si llega a la meta, la calidad cumple (ninguna nota de ${esc(config.calidad_min_individual)} o menos) y al menos el ${coma(config.uso_min * 100, 0)} % de las personas la usa. Escalar si además otra unidad tiene la misma tarea.</li>
@@ -2641,7 +2693,7 @@ function onePageHtml(d) {
 ${caso}
 <section class="b ancho"><h2>Revisión de parámetros</h2>${obs.length ? `<ul>${obs.join('')}</ul>` : '<p>Dentro de parámetros: sin observaciones.</p>'}</section>
 </div>
-<div class="pie"><span>Para informar al Frente de experimentación. No requiere aprobación.</span><span>Sin datos de personas.</span></div>
+<div class="pie"><span>Para informar al CoE de IA. No requiere aprobación.</span><span>Sin datos de personas.</span></div>
 </div>${botonImprimir}</body></html>
 `;
 }
@@ -2709,7 +2761,7 @@ ${bloque(B[5])}${bloque(B[6])}${bloque(B[7])}
 <section class="bl"><h3>Cuánto dura</h3><p class="explica">La duración sale de cuántas veces se hace la tarea por semana.</p>
 <p class="resp">${d.semanas ? `${d.semanas} semana${d.semanas > 1 ? 's' : ''}` : val(null)} · ${val(dis.d_voluntarios, '?')} personas · meta: ${esc(ns.meta)}, hoy ${esc(ns.hoy)}.</p></section>
 <section class="bl"><h3>Datos y seguridad ${color(dis.d_color)}</h3><p class="explica">Qué información se usa y a quién llega el resultado.</p>
-<p class="resp">${val(TEXTO_DATOS[dis.d_color])} · ${val(TEXTO_ALCANCE[dis.d_nivel])} · herramienta: ${val(dis.d_herramienta)}</p>
+<p class="resp">${val(TEXTO_DATOS[dis.d_color])} · ${val(TEXTO_ALCANCE[dis.d_nivel])} · herramienta: ${val(textoHerramienta(dis))}</p>
 <p class="explica" style="margin-top:6px">La prueba se detiene si</p><p class="resp">${val(dis.d_detencion)}</p></section>
 <section class="bl"><h3>Instrucción para la IA</h3><p class="explica">La misma instrucción durante toda la prueba, para que la medición sea comparable.</p><p class="instr">${val(dis.prompt_base)}</p></section>
 </div>
@@ -2726,7 +2778,7 @@ Object.assign(NUCLEO, { esc, datosDiseno, onePageHtml, canvasHtml });
 // Lleva un experimento guardado con el flujo anterior (6 etapas) al flujo corto (4 etapas) sin perder respuestas.
 // Las respuestas originales quedan en exp.respuestasV1.
 const { minutosDeTexto, listaNumeros } = NUCLEO;
-const VERSION_DATOS = 3;
+const VERSION_DATOS = 4;
 
 const ETAPA = { inicio: 'problema', enfoque: 'problema', definir: 'hipotesis', disenar: 'diseno', aprobacion: 'diseno', medir: 'resultado', decidir: 'resultado', cerrado: 'cerrado' };
 const hay = (v) => v != null && !(typeof v === 'string' && !v.trim()) && !(Array.isArray(v) && !v.length);
@@ -2752,7 +2804,8 @@ function limpio(o) {
 /** exp: experimento guardado. enfoques: { <slug>: { respuestas } } de la versión anterior. Si ya está migrado, lo devuelve igual. */
 function migrarExperimento(exp, enfoques = {}) {
   if (!exp || exp.version >= VERSION_DATOS) return exp;
-  if (exp.version === 2) return aVersion3(exp);
+  if (exp.version === 3) return aVersion4(exp);
+  if (exp.version === 2) return aVersion4(aVersion3(exp));
   const r = exp.respuestas || {};
   const ini = r.inicio || {}, def = r.definir || {}, dis = r.disenar || {}, med = r.medir || {}, dc = r.decidir || {}, cs = r.casos || {};
   const enf = enfoques[exp.enfoqueSlug]?.respuestas || {};
@@ -2801,7 +2854,7 @@ function migrarExperimento(exp, enfoques = {}) {
   const salida = { ...exp, version: 2, respuestasV1: r, respuestas, marcas: { problema: {}, hipotesis: {}, diseno: {}, resultado: {} }, etapa: ETAPA[exp.etapa] || 'problema' };
   salida.siguientePaso = salida.etapa;
   for (const k of ['enfoqueSlug', 'clasificacion', 'planillaTotal', 'aprobacionFrente4', 'casosIA']) delete salida[k];
-  return aVersion3(salida);
+  return aVersion4(aVersion3(salida));
 }
 
 // Hasta la versión 2 solo se medía el tiempo: esos experimentos quedan como tiempo, con su meta convertida.
@@ -2813,10 +2866,162 @@ function aVersion3(exp) {
   delete hip.meta_pct;
   const m = { ...(exp.marcas?.hipotesis || {}) };
   if (m.meta_pct) { m.hip_meta = m.meta_pct; delete m.meta_pct; }
-  return { ...exp, version: VERSION_DATOS, respuestas: { ...exp.respuestas, hipotesis: hip }, marcas: { ...exp.marcas, hipotesis: m } };
+  return { ...exp, version: 3, respuestas: { ...exp.respuestas, hipotesis: hip }, marcas: { ...exp.marcas, hipotesis: m } };
 }
 
-Object.assign(NUCLEO, { VERSION_DATOS, migrarExperimento });
+// Desde la versión 4 la herramienta se elige de la lista del CoE. Un texto que nombra una de la lista queda elegido;
+// cualquier otro queda como «otra», con el texto original para que el CoE la habilite.
+const LISTA = [['chatmigo', 'Chatmigo'], ['chatgpt', 'ChatGPT'], ['copilot', 'Microsoft Copilot'], ['gemini', 'Gemini']];
+function herramientaDeTexto(texto) {
+  const t = String(texto ?? '').trim();
+  if (!t) return { d_herramienta: '' };
+  if (/^no s[eé]\.?$/i.test(t)) return { d_herramienta: 'no sé' };
+  if (t === 'otra' || LISTA.some(([, v]) => v === t)) return { d_herramienta: t };
+  const hallada = LISTA.find(([clave]) => t.toLowerCase().includes(clave));
+  return hallada ? { d_herramienta: hallada[1] } : { d_herramienta: 'otra', d_herramienta_cual: t };
+}
+
+function aVersion4(exp) {
+  const dis = { ...(exp.respuestas?.diseno || {}) };
+  if (dis.d_herramienta) Object.assign(dis, herramientaDeTexto(dis.d_herramienta));
+  return { ...exp, version: VERSION_DATOS, respuestas: { ...exp.respuestas, diseno: dis } };
+}
+
+Object.assign(NUCLEO, { VERSION_DATOS, migrarExperimento, herramientaDeTexto });
+})();
+
+// ---- core/seguimiento.mjs ----
+(() => {
+// Seguimiento de la prueba: estado de cada experimento, cupos del CoE y resumen compartido.
+// El estado se calcula, nadie lo declara. El CoE solo ve el resumen, nunca las respuestas.
+const { CONFIG_POR_DEFECTO } = NUCLEO;
+const { revisar, redactar } = NUCLEO;
+const DIA = 24 * 60 * 60 * 1000;
+const OTRA_HERRAMIENTA = 'otra';
+const TIPOS_AYUDA = { herramienta: 'Herramienta', tecnica: 'Ayuda técnica', metodo: 'Metodología' };
+
+/** Estados en el orden en que el CoE los revisa: primero lo que pide acción. */
+const ESTADOS = {
+  detenida: { nombre: 'Detenida', alerta: true },
+  ayuda: { nombre: 'En prueba, pidió ayuda', alerta: true },
+  atrasada: { nombre: 'En prueba, atrasada', alerta: true },
+  sin_arrancar: { nombre: 'Con cupo, sin arrancar', alerta: true },
+  esperando_herramienta: { nombre: 'Esperando herramienta', alerta: false },
+  espera_cupo: { nombre: 'En espera de cupo', alerta: false },
+  lista: { nombre: 'Lista para arrancar', alerta: false },
+  al_dia: { nombre: 'En prueba, al día', alerta: false },
+  por_cerrar: { nombre: 'Por cerrar', alerta: false },
+  diseno: { nombre: 'En diseño', alerta: false },
+  cerrada: { nombre: 'Cerrada', alerta: false },
+};
+const OCUPAN_CUPO = ['detenida', 'ayuda', 'atrasada', 'sin_arrancar', 'lista', 'al_dia'];
+
+const hay = (v) => v != null && String(v).trim() !== '';
+const limpiar = (t) => (revisar(t).limpio ? String(t ?? '') : redactar(t));
+
+/** ¿La herramienta está habilitada? Las de la lista sí; «otra» solo cuando el CoE la habilita. */
+function herramientaHabilitada(herramienta, coe = {}) {
+  if (!hay(herramienta) || /^no s[eé]\.?$/i.test(String(herramienta).trim())) return false;
+  return herramienta !== OTRA_HERRAMIENTA || !!coe.herramientaHabilitada;
+}
+
+/**
+ * Resumen que ve el CoE. Sin respuestas: solo lo necesario para acompañar.
+ * Lo que escribe la persona (título, ayudas) pasa por el filtro de datos.
+ */
+function resumenSeguimiento(exp) {
+  const dis = exp.respuestas?.diseno || {}, res = exp.respuestas?.resultado || {};
+  const p = exp.prueba || {};
+  const mediciones = Array.isArray(p.mediciones) ? p.mediciones : [];
+  return {
+    id: exp.id,
+    titulo: limpiar(exp.titulo || 'Sin título'),
+    etapa: exp.etapa,
+    color: dis.d_color || '',
+    nivel: dis.d_nivel || '',
+    herramienta: dis.d_herramienta || '',
+    herramientaCual: dis.d_herramienta === OTRA_HERRAMIENTA ? limpiar(dis.d_herramienta_cual || '') : '',
+    personas: dis.d_voluntarios || '',
+    listo: p.listo || null,
+    inicio: p.inicio || null,
+    mediciones: mediciones.length,
+    ultimaMedicion: mediciones.length ? Math.max(...mediciones.map((m) => m.fecha || 0)) : null,
+    incidente: p.incidente ? p.incidente.tipo : null,
+    medidoEnResultado: !p.inicio && hay(res.tb_tiempos),
+    ayudas: (Array.isArray(p.ayudas) ? p.ayudas : []).map((a) => ({ id: a.id, fecha: a.fecha, tipo: a.tipo, texto: limpiar(a.texto) })),
+    decision: exp.decision || null,
+    actualizado: exp.actualizado || Date.now(),
+  };
+}
+
+/**
+ * Estado de un experimento a partir de su resumen y de lo que anotó el CoE.
+ * coe: { cupo, cupoFecha, herramientaHabilitada, atendidas: [ids de ayudas], mitad, nota }.
+ * Devuelve { estado, nombre, alerta, motivo, ocupaCupo, tocaMitad, ayudasPendientes }.
+ */
+function estadoSeguimiento(r, coe = {}, ahora = Date.now(), config = CONFIG_POR_DEFECTO) {
+  const atendidas = new Set(coe.atendidas || []);
+  const ayudasPendientes = (r.ayudas || []).filter((a) => !atendidas.has(a.id));
+  const dias = (desde) => (ahora - desde) / DIA;
+  const fin = (estado, motivo, extra = {}) => ({
+    estado, nombre: ESTADOS[estado].nombre, alerta: ESTADOS[estado].alerta, motivo,
+    ocupaCupo: !!coe.cupo && OCUPAN_CUPO.includes(estado), tocaMitad: false, ayudasPendientes, ...extra,
+  });
+
+  if (r.etapa === 'cerrado') return fin('cerrada', r.decision ? `Decisión: ${r.decision}.` : 'Experimento cerrado.');
+  if (r.etapa !== 'resultado') return fin('diseno', 'Todavía no cierra Diseño.');
+  if (r.incidente) return fin('detenida', `Se activó la condición de detención: ${r.incidente}.`);
+
+  if (r.inicio) {
+    if (r.mediciones >= config.ejecuciones) return fin('por_cerrar', `Ya tiene ${r.mediciones} mediciones: falta cerrar Resultado.`);
+    const tocaMitad = dias(r.inicio) >= config.dias_mitad && !coe.mitad;
+    if (ayudasPendientes.length) return fin('ayuda', `Pidió ayuda: ${ayudasPendientes.map((a) => TIPOS_AYUDA[a.tipo] || a.tipo).join(', ')}.`, { tocaMitad });
+    const ultima = Math.max(r.inicio, r.ultimaMedicion || 0);
+    if (dias(ultima) > config.dias_sin_medicion) return fin('atrasada', `Lleva ${Math.floor(dias(ultima))} días sin anotar mediciones (${r.mediciones} de ${config.ejecuciones}).`, { tocaMitad });
+    return fin('al_dia', `${r.mediciones} de ${config.ejecuciones} mediciones.`, { tocaMitad });
+  }
+
+  if (r.medidoEnResultado) return fin('por_cerrar', 'Anotó sus mediciones directamente en Resultado.');
+  if (!herramientaHabilitada(r.herramienta, coe)) {
+    return fin('esperando_herramienta', r.herramienta === OTRA_HERRAMIENTA
+      ? `Pidió una herramienta fuera de la lista${r.herramientaCual ? `: ${r.herramientaCual}` : ''}. El CoE debe habilitarla.`
+      : 'Todavía no eligió herramienta.');
+  }
+  if (!coe.cupo) return fin('espera_cupo', 'Ficha cerrada: espera que el CoE le asigne cupo.');
+  if (coe.cupoFecha && dias(coe.cupoFecha) > config.dias_arranque) return fin('sin_arrancar', `Tiene cupo hace ${Math.floor(dias(coe.cupoFecha))} días y no ha empezado la prueba.`);
+  return fin('lista', 'Tiene cupo: puede empezar la prueba.');
+}
+
+/**
+ * Cupos del CoE. items: [{ resumen, coe }].
+ * Devuelve { cupo, ocupados, libres, fila } con la fila de espera ordenada por fecha de cierre de la ficha.
+ */
+function cupos(items, ahora = Date.now(), config = CONFIG_POR_DEFECTO) {
+  const conEstado = items.map((i) => ({ ...i, e: estadoSeguimiento(i.resumen, i.coe || {}, ahora, config) }));
+  const ocupados = conEstado.filter((i) => i.e.ocupaCupo).length;
+  const fila = conEstado.filter((i) => i.e.estado === 'espera_cupo').sort((a, b) => (a.resumen.listo || 0) - (b.resumen.listo || 0));
+  return { cupo: config.cupo_prueba, ocupados, libres: Math.max(config.cupo_prueba - ocupados, 0), fila: fila.map((i) => i.resumen.id) };
+}
+
+/**
+ * Borradores de Resultado con lo que se anotó en la prueba. Siguen a la prueba hasta que la persona los edita.
+ * mediciones: [{ valor, calidad }]. Si se mide la calidad, el valor ya es la nota.
+ */
+function borradoresPrueba(prueba, metrica = 'tiempo', config = CONFIG_POR_DEFECTO) {
+  const p = prueba || {};
+  const med = (Array.isArray(p.mediciones) ? p.mediciones : []).slice(0, config.ejecuciones);
+  const out = {};
+  if (med.length) {
+    const fmt = (x) => String(x).replace('.', ',');
+    out.tb_tiempos = med.map((m) => fmt(m.valor)).join('; ');
+    if (metrica !== 'calidad' && med.every((m) => m.calidad != null && m.calidad !== '')) out.tb_calidad = med.map((m) => m.calidad).join('; ');
+  }
+  if (p.incidente) out.m_incidente = p.incidente.tipo;
+  else if (med.length >= config.ejecuciones) out.m_incidente = 'no';
+  return out;
+}
+
+Object.assign(NUCLEO, { OTRA_HERRAMIENTA, TIPOS_AYUDA, ESTADOS, herramientaHabilitada, resumenSeguimiento, estadoSeguimiento, cupos, borradoresPrueba });
 })();
 
 </script>
@@ -2825,6 +3030,9 @@ const N = NUCLEO;
 const ETAPAS = Object.fromEntries(N.ETAPAS.etapas.map((e) => [e.id, e]));
 const ORDEN = ['problema', 'hipotesis', 'diseno', 'resultado', 'cerrado'];
 const PESTANAS = ORDEN.slice(0, -1);
+// Lo que ve la persona: Prueba va entre Diseño y Resultado. No es una etapa con preguntas, es el panel de la prueba.
+const NAV = ['problema', 'hipotesis', 'diseno', 'prueba', 'resultado'];
+const nombreVista = (id) => (id === 'prueba' ? 'Prueba' : ETAPAS[id]?.nombre || id);
 const $ = (id) => document.getElementById(id);
 const el = (tag, attrs = {}, ...hijos) => {
   const n = document.createElement(tag);
@@ -2838,10 +3046,10 @@ const el = (tag, attrs = {}, ...hijos) => {
 const lleno = (v) => v != null && v !== '' && !(Array.isArray(v) && !v.length);
 const respondida = (x) => x != null && String(x).trim() !== '' && !/^no s[eé]\.?$/i.test(String(x).trim());
 
-const S = { uid: null, db: null, sample: null, downloads: null, exps: [], enfoquesV1: {}, actual: null, vista: 'problema', archivoSel: null, guardando: false, pendiente: false, ia: 'conectando', pantalla: 'inicio', pasoId: null, revision: null, lote: [], frases: [], cajon: false, homeTab: 'curso', guardadoEn: 0, errorGuardado: '', localOK: false };
+const S = { uid: null, db: null, sample: null, downloads: null, exps: [], enfoquesV1: {}, actual: null, vista: 'problema', archivoSel: null, guardando: false, pendiente: false, ia: 'conectando', pantalla: 'inicio', pasoId: null, revision: null, lote: [], frases: [], cajon: false, homeTab: 'curso', guardadoEn: 0, errorGuardado: '', localOK: false, coe: {}, seguimientoActivo: false, segExiste: false, tablero: [], tableroError: false, esCoe: false, user: null };
 
 const migrar = (exp) => N.migrarExperimento(exp, S.enfoquesV1);
-const vistaDe = (exp) => (exp.etapa === 'cerrado' ? (String(exp.decision || '').startsWith('sumado') ? 'problema' : 'resultado') : exp.etapa);
+const vistaDe = (exp) => (exp.etapa === 'cerrado' ? (String(exp.decision || '').startsWith('sumado') ? 'problema' : 'resultado') : exp.etapa === 'resultado' && !pruebaHecha(exp) ? 'prueba' : exp.etapa);
 const nombreEtapa = (etapa) => (etapa === 'cerrado' ? 'Cerrado' : ETAPAS[etapa]?.nombre || etapa);
 function expActual() { return S.exps.find((e) => e.id === S.actual) || null; }
 
@@ -2876,6 +3084,7 @@ async function guardar() {
   try {
     exp.actualizado = Date.now();
     await colExp().doc(exp.id).set(JSON.parse(JSON.stringify(exp)));
+    publicarSeguimiento(exp);
     S.guardadoEn = Date.now(); avisoGuardado();
   } catch (e) {
     avisoGuardado(e?.code === 'quota_exceeded' ? 'No se pudo guardar: el espacio está lleno.' : 'No se pudo guardar. Revisa tu conexión.');
@@ -2937,6 +3146,17 @@ function aplicarBorradores(exp = expActual()) {
         if (texto && r[campo] !== texto) { r[campo] = texto; m[campo] = 'borrador'; cambio = true; }
         else if (!texto && m[campo] === 'borrador') { r[campo] = ''; delete m[campo]; cambio = true; }
       }
+    }
+  }
+  // Resultado se llena con lo anotado en la prueba, con la misma regla: sigue a la prueba hasta que la persona lo edita.
+  if (exp.etapa === 'resultado') {
+    const r = respuestas('resultado', exp), m = marcas('resultado', exp);
+    const b = N.borradoresPrueba(exp.prueba, N.lecturaMeta(respuestas('hipotesis', exp)).metrica, N.CONFIG);
+    for (const campo of ['tb_tiempos', 'tb_calidad', 'm_incidente']) {
+      const texto = b[campo] || '';
+      if (m[campo] !== 'borrador' && lleno(r[campo])) continue;
+      if (texto && r[campo] !== texto) { r[campo] = texto; m[campo] = 'borrador'; cambio = true; }
+      else if (!texto && m[campo] === 'borrador') { r[campo] = ''; delete m[campo]; cambio = true; }
     }
   }
   return cambio;
@@ -3046,20 +3266,24 @@ function abrirExperimento(id) {
   S.actual = id; S.pantalla = 'exp'; S.revision = null; S.cajon = false; S.frases = [];
   const exp = expActual(); S.vista = vistaDe(exp);
   aplicarBorradores(exp);
-  S.pasoId = exp.etapa === 'cerrado' ? pasos(S.vista).at(-1).id : primerPendiente(S.vista);
+  S.pasoId = S.vista === 'prueba' ? null : exp.etapa === 'cerrado' ? pasos(S.vista).at(-1).id : primerPendiente(S.vista);
   render(); window.scrollTo({ top: 0 });
 }
 
 function renderEtapas(exp) {
   const nav = $('etapas'); nav.replaceChildren();
   const idx = ORDEN.indexOf(exp.etapa);
-  PESTANAS.forEach((id, i) => {
-    const disponible = !S.revision && i <= idx;
-    const estado = i < idx ? 'hecha' : i === idx ? 'actual' : 'futura';
+  const hecha = pruebaHecha(exp);
+  NAV.forEach((id, i) => {
+    const pos = ORDEN.indexOf(id === 'prueba' ? 'resultado' : id);
+    const disponible = !S.revision && pos <= idx;
+    let estado = pos < idx ? 'hecha' : pos === idx ? 'actual' : 'futura';
+    if (pos === idx && id === 'prueba' && hecha) estado = 'hecha';
+    if (pos === idx && id === 'resultado' && !hecha) estado = 'futura';
     const b = el('button', { type: 'button', class: `etapa ${estado}${S.vista === id ? ' sel' : ''}`, disabled: !disponible, 'aria-current': S.vista === id ? 'step' : false },
-      el('span', { class: 'barra', 'aria-hidden': 'true' }), el('span', { class: 'nombre', text: `${i + 1}. ${ETAPAS[id].nombre}` }),
+      el('span', { class: 'barra', 'aria-hidden': 'true' }), el('span', { class: 'nombre', text: `${i + 1}. ${nombreVista(id)}` }),
       el('span', { class: 'sr-only', text: estado === 'hecha' ? ' (completada)' : estado === 'actual' ? ' (etapa actual)' : '' }));
-    b.addEventListener('click', () => irA(id, primerPendiente(id)));
+    b.addEventListener('click', () => irA(id, id === 'prueba' ? null : pasos(id)[0].id));
     nav.append(b);
   });
 }
@@ -3072,15 +3296,16 @@ function renderMain() {
   $('expTitulo').textContent = exp.titulo || 'Nuevo experimento';
   renderEtapas(exp);
   if (S.revision) { renderRevision(main); return; }
+  if (S.vista === 'prueba') { renderPrueba(main, exp); return; }
   const lista = pasos(S.vista);
   let i = lista.findIndex((p) => p.id === S.pasoId);
   if (i < 0) { i = Math.max(0, Math.min((S.pasoIdx ?? 0) - 1, lista.length - 1)); S.pasoId = lista[i].id; }
   S.pasoIdx = i;
   const paso = lista[i];
   const et = ETAPAS[S.vista];
-  const nEtapa = PESTANAS.indexOf(S.vista) + 1;
+  const nEtapa = NAV.indexOf(S.vista) + 1;
   main.append(el('div', { class: 'pasohead' }, el('div', {},
-    el('p', { class: 'kicker', text: `Etapa ${nEtapa} de ${PESTANAS.length} · ${et.nombre}${lista.length > 1 ? ` · Paso ${i + 1} de ${lista.length}` : ''}` }),
+    el('p', { class: 'kicker', text: `Etapa ${nEtapa} de ${NAV.length} · ${et.nombre}${lista.length > 1 ? ` · Paso ${i + 1} de ${lista.length}` : ''}` }),
     el('h2', { text: paso.titulo, tabindex: '-1' }))));
   if (exp.etapa === 'cerrado') main.append(el('div', { class: 'box ok' }, el('b', { text: 'Caso cerrado' }), `Decisión: ${exp.decision || 'sin registrar'}.`));
   if (i === 0) main.append(el('p', { class: 'proposito', text: et.proposito }));
@@ -3190,15 +3415,16 @@ function cierreEtapa(etapaId) {
   }
   if (ORDEN.indexOf(exp.etapa) > ORDEN.indexOf(etapaId)) {
     if (exp.etapa !== 'cerrado') {
-      const ir = el('button', { class: 'btn pri', type: 'button', text: `Ir a ${nombreEtapa(exp.etapa)} →` });
-      ir.addEventListener('click', () => irA(exp.etapa, primerPendiente(exp.etapa)));
-      wrap.append(el('p', { class: 'status', text: 'Esta etapa ya se cerró. Puedes seguir ajustando sus respuestas.' }), el('div', { class: 'acts' }, ir));
+      const sig = NAV[NAV.indexOf(etapaId) + 1];
+      const ir = el('button', { class: 'btn pri', type: 'button', text: `Seguir a ${nombreVista(sig)} →` });
+      ir.addEventListener('click', () => irA(sig, sig === 'prueba' ? null : pasos(sig)[0].id));
+      wrap.append(el('p', { class: 'status', text: etapaId === 'diseno' ? 'Sigue a Prueba: así se ve la ejecución, con el acompañamiento del CoE de IA.' : 'Las respuestas son del caso ficticio. Puedes cambiar lo que quieras.' }), el('div', { class: 'acts' }, ir));
     }
     return wrap;
   }
   if (exp.etapa === 'cerrado') return wrap;
   const sumo = etapaId === 'problema' && String(respuestas('problema').casos_decision || '').startsWith('me sumo');
-  const texto = { problema: sumo ? `Cerrar: me sumo a ${respuestas('problema').caso_referencia || 'un caso existente'}` : 'Seguir a Hipótesis →', hipotesis: 'Seguir a Diseño →', diseno: 'Empezar la prueba →', resultado: 'Cerrar con esta decisión' }[etapaId];
+  const texto = { problema: sumo ? `Cerrar: me sumo a ${respuestas('problema').caso_referencia || 'un caso existente'}` : 'Seguir a Hipótesis →', hipotesis: 'Seguir a Diseño →', diseno: 'Pasar a la prueba →', resultado: 'Cerrar con esta decisión' }[etapaId];
   const avanzar = el('button', { class: 'btn pri', type: 'button', text: texto, disabled: !ev.cumple });
   avanzar.addEventListener('click', () => {
     if (etapaId === 'problema') {
@@ -3206,11 +3432,12 @@ function cierreEtapa(etapaId) {
       exp.etapa = 'hipotesis';
     } else if (etapaId === 'hipotesis') exp.etapa = 'diseno';
     // Las observaciones de la revisión de parámetros quedan con el experimento hasta el cierre.
-    else if (etapaId === 'diseno') { exp.etapa = 'resultado'; exp.parametros = (ev.resultado?.parametros || []).map((p) => p.motivo); }
+    else if (etapaId === 'diseno') { exp.etapa = 'resultado'; exp.parametros = (ev.resultado?.parametros || []).map((p) => p.motivo); pruebaDe(exp).listo = Date.now(); }
     else { cerrarDecision(exp, ev.resultado); return; }
     exp.siguientePaso = exp.etapa;
     aplicarBorradores(exp);
-    programarGuardado(); irA(exp.etapa, primerPendiente(exp.etapa));
+    programarGuardado();
+    if (etapaId === 'diseno') irA('prueba', null); else irA(exp.etapa, primerPendiente(exp.etapa));
   });
   wrap.append(el('div', { class: 'acts' }, avanzar));
   return wrap;
@@ -3605,6 +3832,284 @@ function entregablesDiseno(exp) {
     el('div', { class: 'acts' }, onePage, canvas), msg);
 }
 
+/* ---------- Prueba ----------
+   Entre Diseño y Resultado. Quien lleva el experimento la ejecuta; el CoE de IA ve en qué va y acompaña. */
+function pruebaDe(exp = expActual()) { return (exp.prueba ||= {}); }
+function pruebaHecha(exp) {
+  const p = exp.prueba || {};
+  return exp.etapa === 'cerrado' || !!p.incidente || (p.mediciones || []).length >= N.CONFIG.ejecuciones || (!p.inicio && lleno(exp.respuestas?.resultado?.tb_tiempos));
+}
+function coeDe(exp = expActual()) { return S.coe[exp?.id] || {}; }
+function estadoPrueba(exp = expActual()) { return N.estadoSeguimiento(N.resumenSeguimiento(exp), coeDe(exp), Date.now(), N.CONFIG); }
+// Sin conexión con el CoE, nadie puede dar cupo: la prueba puede empezar y el CoE lo confirma después.
+const sinCoe = (e) => !S.seguimientoActivo && e.estado === 'espera_cupo';
+const textoEstado = (e) => (sinCoe(e) ? 'Lista para arrancar' : e.nombre);
+const fechaCorta = (t) => new Date(t).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' });
+const dato = ([k, v]) => el('div', { class: 'metrica' }, el('span', { text: k }), el('b', { text: v }));
+function campoDef(etapaId, id) { for (const s of ETAPAS[etapaId].secciones) for (const c of s.campos) if (c.id === id) return c; return null; }
+function pasoDeCampoEn(etapaId, campoId) { return pasos(etapaId).find((x) => x.seccion.campos.some((c) => c.id === campoId))?.id || pasos(etapaId).at(-1).id; }
+
+function renderPrueba(main, exp) {
+  const p = pruebaDe(exp), dis = respuestas('diseno', exp), coe = coeDe(exp);
+  const metrica = N.lecturaMeta(respuestas('hipotesis', exp)).metrica;
+  const e = estadoPrueba(exp);
+  p.mediciones ||= [];
+  main.append(el('div', { class: 'pasohead' }, el('div', {},
+    el('p', { class: 'kicker', text: `Etapa ${NAV.indexOf('prueba') + 1} de ${NAV.length} · Prueba` }),
+    el('h2', { text: 'La prueba en el trabajo real', tabindex: '-1' }))));
+  const dur = evaluar('diseno', exp).resultado;
+  main.append(el('p', { class: 'proposito', text: `Tu equipo usa la IA en su trabajo${dur?.semanas ? ` durante ${dur.semanas} semana${dur.semanas > 1 ? 's' : ''}` : ''} y anota ${N.CONFIG.ejecuciones} mediciones. El CoE de IA ve en qué va la prueba y te acompaña: pídele ayuda cuando la necesites.` }));
+  const tono = e.estado === 'detenida' ? 'bad' : e.alerta ? 'warn' : sinCoe(e) || ['lista', 'por_cerrar', 'al_dia'].includes(e.estado) ? 'ok' : 'info';
+  main.append(el('div', { class: `box ${tono}` }, el('b', { text: textoEstado(e) }), sinCoe(e) ? 'El CoE de IA confirmará tu cupo. Puedes empezar.' : e.motivo));
+  if (e.tocaMitad) main.append(el('p', { class: 'status', text: 'Vas por la mitad: el CoE de IA te contactará para ver cómo va.' }));
+
+  if (!p.inicio) {
+    const hab = N.herramientaHabilitada(dis.d_herramienta, coe);
+    const conCupo = !!coe.cupo || !S.seguimientoActivo;
+    main.append(el('div', { class: 'metricas' }, ...[['Herramienta', N.textoHerramienta(dis) || 'sin elegir'], ['Personas', String(dis.d_voluntarios || '?')], ['Cupo del CoE', coe.cupo ? 'asignado' : S.seguimientoActivo ? 'en espera' : 'por confirmar']].map(dato)));
+    if (!hab) {
+      const ir = el('button', { class: 'link', type: 'button', text: 'Ir a la pregunta', onclick: () => irA('diseno', pasoDeCampoEn('diseno', 'd_herramienta')) });
+      main.append(el('div', { class: 'box warn' }, el('b', { text: 'Falta la herramienta' }), dis.d_herramienta === 'otra' ? 'Elegiste una herramienta fuera de la lista: el CoE de IA debe habilitarla antes de empezar. ' : 'Elige en Diseño una herramienta de la lista del CoE de IA. ', ir));
+    }
+    const empezar = el('button', { class: 'btn pri', type: 'button', id: 'prEmpezar', text: 'Empezar la prueba', disabled: !(hab && conCupo) });
+    empezar.addEventListener('click', () => { p.inicio = Date.now(); programarGuardado(); render(); alertaMain('Prueba en marcha. Anota cada medición aquí.', 'ok'); });
+    main.append(el('div', { class: 'acts' }, empezar));
+  } else {
+    main.append(el('div', { class: 'metricas' }, ...[['Empezó', fechaCorta(p.inicio)], ['Mediciones', `${p.mediciones.length} de ${N.CONFIG.ejecuciones}`], ['Herramienta', N.textoHerramienta(dis)]].map(dato)));
+    if (!p.incidente && p.mediciones.length < N.CONFIG.ejecuciones) main.append(formMedicion(exp, p, metrica));
+    if (p.mediciones.length) main.append(listaMediciones(exp, p, metrica));
+    main.append(seccionIncidente(exp, p));
+  }
+  main.append(seccionAyuda(exp, p, coe));
+  if (coe.nota) main.append(el('div', { class: 'box info' }, el('b', { text: 'Nota del CoE de IA' }), coe.nota));
+
+  const atras = el('button', { class: 'btn', type: 'button', text: '← Diseño' });
+  atras.addEventListener('click', () => irA('diseno', pasos('diseno').at(-1).id));
+  const sig = el('button', { class: pruebaHecha(exp) ? 'btn pri' : 'btn', type: 'button', id: 'btnSiguiente', text: 'Seguir a Resultado →' });
+  sig.addEventListener('click', () => { if (aplicarBorradores(exp)) programarGuardado(); irA('resultado', primerPendiente('resultado')); });
+  main.append(el('div', { class: 'pie' }, atras, el('span', { class: 'status', id: 'estadoPaso', text: textoGuardado() }), sig));
+}
+
+function formMedicion(exp, p, metrica) {
+  const n = p.mediciones.length + 1;
+  const etiqueta = metrica === 'tiempo' ? 'Minutos que tomó la tarea' : metrica === 'calidad' ? 'Nota de calidad, de 1 a 5' : `Lo que mides: ${N.METRICAS[metrica].medida}`;
+  const valor = el('input', { type: 'text', id: 'prValor', inputmode: 'decimal' });
+  const calidad = metrica === 'calidad' ? null : el('select', { id: 'prCalidad' }, el('option', { value: '', text: 'La doy después' }), ...[5, 4, 3, 2, 1].map((q) => el('option', { value: String(q), text: String(q) })));
+  const err = el('div', { class: 'err', hidden: true, role: 'alert' });
+  const anotar = el('button', { class: 'btn pri', type: 'button', id: 'prAnotar', text: `Anotar la medición ${n} de ${N.CONFIG.ejecuciones}` });
+  anotar.addEventListener('click', () => {
+    const v = N.numero(valor.value);
+    const mal = !Number.isFinite(v) || v < 0 || (metrica === 'calidad' && !(Number.isInteger(v) && v >= 1 && v <= 5));
+    if (mal) { err.textContent = metrica === 'calidad' ? 'Escribe una nota entera de 1 a 5.' : 'Escribe un número, por ejemplo 12 o 2,5.'; err.hidden = false; return; }
+    p.mediciones.push({ fecha: Date.now(), valor: v, calidad: calidad?.value ? Number(calidad.value) : null });
+    aplicarBorradores(exp); programarGuardado(); render();
+    if (p.mediciones.length >= N.CONFIG.ejecuciones) alertaMain('Ya tienes las 5 mediciones: sigue a Resultado para ver la decisión.', 'ok');
+  });
+  valor.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); anotar.click(); } });
+  return el('div', { class: 'sec' }, el('h3', { text: 'Anotar una medición' }),
+    el('p', { class: 'ayuda', text: `Anota cada vez, cada día o cada lote, como quedó en Diseño: ${respuestas('diseno', exp).d_mide || 'lo que se mide'}` }),
+    el('div', { class: 'f' }, el('label', { for: 'prValor', text: etiqueta }), valor),
+    calidad ? el('div', { class: 'f' }, el('label', { for: 'prCalidad', text: 'Calidad, de 1 a 5. La puede dar después quien califica.' }), calidad) : null,
+    err, el('div', { class: 'acts' }, anotar));
+}
+
+function listaMediciones(exp, p, metrica) {
+  const conCalidad = metrica !== 'calidad';
+  const filas = p.mediciones.map((m, k) => {
+    let q = null;
+    if (conCalidad) {
+      q = el('select', { 'aria-label': `Calidad de la medición ${k + 1}` }, el('option', { value: '', text: 'Pendiente' }), ...[5, 4, 3, 2, 1].map((x) => el('option', { value: String(x), text: String(x) })));
+      q.value = m.calidad ? String(m.calidad) : '';
+      q.addEventListener('change', () => { m.calidad = q.value ? Number(q.value) : null; aplicarBorradores(exp); programarGuardado(); });
+    }
+    const quitar = el('button', { class: 'link', type: 'button', text: 'Quitar', 'aria-label': `Quitar la medición ${k + 1}`, disabled: !!p.incidente });
+    quitar.addEventListener('click', () => { p.mediciones.splice(k, 1); aplicarBorradores(exp); programarGuardado(); render(); });
+    return el('tr', {}, el('td', { text: String(k + 1) }), el('td', { text: fechaCorta(m.fecha) }), el('td', { text: String(m.valor).replace('.', ',') }), q ? el('td', {}, q) : null, el('td', {}, quitar));
+  });
+  const cab = ['#', 'Fecha', metrica === 'calidad' ? 'Nota' : 'Valor', ...(conCalidad ? ['Calidad'] : []), ''];
+  return el('div', { class: 'tabla prueba-meds' }, el('table', {}, el('thead', {}, el('tr', {}, ...cab.map((t) => el('th', { text: t })))), el('tbody', {}, ...filas)));
+}
+
+function seccionIncidente(exp, p) {
+  if (p.incidente) {
+    const tipo = p.incidente.tipo.charAt(0).toUpperCase() + p.incidente.tipo.slice(1);
+    return el('div', { class: 'box bad' }, el('b', { text: 'Prueba detenida' }),
+      `${tipo}, el ${fechaCorta(p.incidente.fecha)}. Avisa a quien revisa los datos en máximo ${N.CONFIG.horas_aviso_incidente} horas: el borrador del aviso está en Archivos.${S.seguimientoActivo ? ' El CoE de IA ya lo ve en su tablero.' : ''}`);
+  }
+  const tipos = (campoDef('resultado', 'm_incidente')?.opciones || []).filter((o) => o !== 'no');
+  const sel = el('select', { id: 'prIncidente' }, el('option', { value: '', text: 'Elige qué pasó…' }), ...tipos.map((t) => el('option', { value: t, text: t.charAt(0).toUpperCase() + t.slice(1) })));
+  const parar = el('button', { class: 'btn', type: 'button', text: 'Detener la prueba' });
+  parar.addEventListener('click', () => { if (!sel.value) { sel.focus(); return; } p.incidente = { tipo: sel.value, fecha: Date.now() }; aplicarBorradores(exp); programarGuardado(); render(); });
+  return el('details', { class: 'sec reglas' }, el('summary', { text: 'Pasó algo que obliga a parar la prueba' }),
+    el('p', { class: 'ayuda', text: `Tu condición de detención: ${respuestas('diseno', exp).d_detencion || 'sin definir'}` }),
+    el('div', { class: 'f' }, el('label', { for: 'prIncidente', text: '¿Qué pasó?' }), sel), el('div', { class: 'acts' }, parar));
+}
+
+function seccionAyuda(exp, p, coe) {
+  const ayudas = (p.ayudas ||= []);
+  const atendidas = new Set(coe.atendidas || []);
+  const wrap = el('div', { class: 'sec' }, el('h3', { text: 'Pedir ayuda al CoE de IA' }),
+    el('p', { class: 'ayuda', text: `Para la herramienta, ayuda técnica o el método. ${S.seguimientoActivo ? 'La solicitud aparece en el tablero del CoE y' : 'La solicitud'} queda en Archivos como borrador para el canal oficial.` }));
+  if (ayudas.length) {
+    wrap.append(el('ul', { class: 'condiciones' }, ...ayudas.map((a) => el('li', { class: atendidas.has(a.id) ? 'si' : 'aviso' },
+      el('b', { text: `${N.TIPOS_AYUDA[a.tipo] || a.tipo} · ${fechaCorta(a.fecha)} · ${atendidas.has(a.id) ? 'atendida' : 'pendiente'}:` }), ` ${a.texto}`))));
+  }
+  const tipo = el('select', { id: 'ayTipo' }, ...Object.entries(N.TIPOS_AYUDA).map(([v, t]) => el('option', { value: v, text: t })));
+  const texto = el('textarea', { id: 'ayTexto', rows: 2, placeholder: 'Por ejemplo: la IA no cita la sección del procedimiento' });
+  const err = el('div', { class: 'err', hidden: true, role: 'alert' });
+  const pedir = el('button', { class: 'btn', type: 'button', id: 'ayPedir', text: 'Pedir ayuda' });
+  pedir.addEventListener('click', () => {
+    const t = texto.value.trim();
+    if (!t) { err.textContent = 'Cuenta en una frase qué necesitas.'; err.hidden = false; return; }
+    const rev = N.revisar(t);
+    if (!rev.limpio) { err.textContent = N.mensaje(rev); err.hidden = false; return; }
+    ayudas.push({ id: Date.now().toString(36), fecha: Date.now(), tipo: tipo.value, texto: t });
+    programarGuardado(); render();
+    alertaMain(`Solicitud lista. ${S.seguimientoActivo ? 'El CoE de IA la ve en su tablero. ' : ''}El borrador para el canal oficial está en Archivos.`, 'ok');
+  });
+  wrap.append(el('div', { class: 'f' }, el('label', { for: 'ayTipo', text: '¿Qué necesitas?' }), tipo),
+    el('div', { class: 'f' }, el('label', { for: 'ayTexto', text: 'Cuéntalo en una frase' }), texto), err, el('div', { class: 'acts' }, pedir));
+  return wrap;
+}
+
+/* ---------- Seguimiento compartido con el CoE ----------
+   Cada persona tiene un documento seguimiento/<su id> con el resumen de sus experimentos (nunca las respuestas).
+   El CoE (Editores y dueño) lee todos y responde en el campo `coe` del mismo documento. Una escritura a la vez. */
+let colaSeg = Promise.resolve();
+const docSeg = (uid = S.uid) => S.db.doc(`seguimiento/${uid}`);
+function enCola(tarea) { colaSeg = colaSeg.then(tarea).catch((e) => { if (e?.code === 'invalid_argument') { S.seguimientoActivo = false; render(); } }); return colaSeg; }
+function publicarSeguimiento(exp) {
+  if (!S.db || !S.uid || !S.seguimientoActivo || !exp) return Promise.resolve();
+  return enCola(async () => {
+    const cuerpo = { experimentos: { [exp.id]: N.resumenSeguimiento(exp) }, actualizado: Date.now() };
+    if (!S.segExiste) {
+      const d = await docSeg().get();
+      if (!d.exists) { await docSeg().set(cuerpo); S.segExiste = true; return; }
+      S.segExiste = true;
+    }
+    await docSeg().update(cuerpo);
+  });
+}
+// Lo que el CoE anota sobre un experimento. Sin base de datos, queda en memoria.
+function escribirCoe(uid, expId, cambio) {
+  const fila = S.tablero.find((t) => t.uid === uid);
+  const actual = fila?.coe?.[expId] || {};
+  const nuevo = { ...actual, ...cambio, fecha: Date.now() };
+  if (fila) fila.coe = { ...(fila.coe || {}), [expId]: nuevo };
+  if (uid === S.uid) S.coe = { ...S.coe, [expId]: nuevo };
+  if (!S.db) { render(); return Promise.resolve(); }
+  render();
+  return enCola(() => docSeg(uid).update({ coe: { [expId]: nuevo } }));
+}
+// Sube una vez el resumen de los experimentos que el CoE todavía no ve.
+// Espera a tener las dos cosas: el seguimiento publicado y los experimentos de la cuenta, que llegan en cualquier orden.
+let segPublicado = null, segSincronizado = false;
+function sincronizarSeguimiento() {
+  if (segSincronizado || !segPublicado || !S.expsCargados) return;
+  segSincronizado = true;
+  for (const e of S.exps) if (!segPublicado[e.id] || (segPublicado[e.id].actualizado || 0) < (e.actualizado || 0)) publicarSeguimiento(e);
+}
+function escucharSeguimiento() {
+  docSeg().onSnapshot((d) => {
+    const data = d.exists ? d.data() : {};
+    S.segExiste = d.exists;
+    S.coe = data.coe || {};
+    if (!segPublicado && !d.metadata.fromCache) { segPublicado = data.experimentos || {}; sincronizarSeguimiento(); }
+    const enFoco = document.activeElement && document.activeElement.closest && document.activeElement.closest('#main');
+    if (!enFoco) render();
+  }, () => { S.seguimientoActivo = false; render(); });
+}
+function escucharTablero() {
+  S.db.collection('seguimiento').onSnapshot((snap) => {
+    S.tablero = snap.docs.map((d) => ({ uid: d.id, ...JSON.parse(JSON.stringify(d.data())) }));
+    if (S.pantalla === 'inicio' && S.homeTab === 'coe') renderInicio();
+  }, () => { S.tableroError = true; if (S.homeTab === 'coe') renderInicio(); });
+}
+
+/* ---------- Tablero del CoE ---------- */
+function itemsTablero() {
+  return S.tablero.flatMap((t) => Object.values(t.experimentos || {}).map((r) => ({ uid: t.uid, resumen: r, coe: t.coe?.[r.id] || {} })));
+}
+function renderTablero(cont) {
+  const ahora = Date.now();
+  const items = itemsTablero().map((i) => ({ ...i, e: N.estadoSeguimiento(i.resumen, i.coe, ahora, N.CONFIG) }));
+  const c = N.cupos(items, ahora, N.CONFIG);
+  const accion = items.filter((i) => i.e.alerta || i.e.tocaMitad);
+  const grupo = (estados) => items.filter((i) => !accion.includes(i) && estados.includes(i.e.estado));
+  const fila = c.fila.map((id) => items.find((i) => i.resumen.id === id));
+  const panel = el('div', { class: 'tablero', style: 'grid-column:1/-1' });
+  panel.append(el('div', { class: 'metricas' }, ...[['Cupos ocupados', `${c.ocupados} de ${c.cupo}`], ['Piden acción', String(accion.length)], ['En espera de cupo', String(fila.length)], ['En prueba', String(items.filter((i) => ['al_dia', 'ayuda', 'atrasada', 'detenida'].includes(i.e.estado)).length)]].map(dato)));
+  if (S.tableroError) panel.append(el('div', { class: 'box warn' }, el('b', { text: 'No se pudo leer el seguimiento' }), 'Revisa que tu acceso a la guía sea de Editor.'));
+  if (!items.length) panel.append(el('div', { class: 'vacio' }, el('b', { text: 'Todavía no hay experimentos' }), el('p', { text: 'Cuando alguien guarde un experimento, aparece aquí con su estado.' })));
+  const seccion = (titulo, lista, ayuda, abierta = true) => {
+    if (!lista.length) return;
+    const tarjetas = el('div', { class: 'tarjetas' }, ...lista.map((i) => tarjetaCoe(i, c)));
+    if (abierta) panel.append(el('h3', { class: 'grupo-coe', text: `${titulo} (${lista.length})` }), ...(ayuda ? [el('p', { class: 'status', text: ayuda })] : []), tarjetas);
+    else panel.append(el('details', { class: 'reglas' }, el('summary', { text: `${titulo} (${lista.length})` }), tarjetas));
+  };
+  seccion('Piden acción', accion, 'Atrasadas, detenidas, con ayuda pedida o con el contacto de mitad pendiente.');
+  seccion('En espera de cupo', fila, c.libres ? `Hay ${c.libres} cupo${c.libres > 1 ? 's' : ''} libre${c.libres > 1 ? 's' : ''}. El orden es el de cierre de la ficha.` : 'No hay cupos libres: se asignan cuando una prueba termine.');
+  seccion('Esperando herramienta', grupo(['esperando_herramienta']), 'Eligieron una herramienta fuera de la lista o todavía no eligen.');
+  seccion('Listas o en prueba', grupo(['lista', 'al_dia']));
+  seccion('Por cerrar', grupo(['por_cerrar']));
+  seccion('En diseño', grupo(['diseno']), '', false);
+  seccion('Cerradas', grupo(['cerrada']), '', false);
+  cont.append(panel);
+  // Nombres de quienes llevan cada experimento: se resuelven al pintar, nunca se guardan.
+  if (S.user?.profiles) {
+    const uids = [...new Set(items.map((i) => i.uid))];
+    S.user.profiles(uids).then((ps) => { for (const n of panel.querySelectorAll('[data-uid]')) n.textContent = ps[n.dataset.uid]?.name || 'Persona sin nombre visible'; }).catch(() => {});
+  }
+}
+function tarjetaCoe(i, c) {
+  const { resumen: r, coe, e, uid } = i;
+  const art = el('article', { class: `tarjeta${e.alerta ? ' alerta' : ''}` });
+  art.append(el('h3', { text: r.titulo }), el('p', { class: 'status' }, el('b', { text: e.nombre }), ' · ', el('span', { 'data-uid': uid, text: '…' })));
+  art.append(el('p', { class: 'motivo', text: e.motivo }));
+  const datos = [N.textoHerramienta({ d_herramienta: r.herramienta, d_herramienta_cual: r.herramientaCual }) || 'sin herramienta', `datos ${r.color || '?'}`, `nivel ${r.nivel || '?'}`];
+  if (r.inicio) datos.push(`desde ${fechaCorta(r.inicio)}`, `${r.mediciones} de ${N.CONFIG.ejecuciones} mediciones`);
+  art.append(el('p', { class: 'status', text: datos.join(' · ') }));
+  if (e.ayudasPendientes.length) {
+    art.append(el('ul', { class: 'condiciones' }, ...e.ayudasPendientes.map((a) => {
+      const b = el('button', { class: 'link', type: 'button', text: 'Marcar atendida' });
+      b.addEventListener('click', () => escribirCoe(uid, r.id, { atendidas: [...(coe.atendidas || []), a.id] }));
+      return el('li', { class: 'aviso' }, el('b', { text: `${N.TIPOS_AYUDA[a.tipo] || a.tipo}:` }), ` ${a.texto} `, b);
+    })));
+  }
+  const acts = el('div', { class: 'acts' });
+  if (e.estado === 'espera_cupo') {
+    const b = el('button', { class: 'btn pri', type: 'button', text: 'Asignar cupo', disabled: c.libres < 1 });
+    b.addEventListener('click', () => escribirCoe(uid, r.id, { cupo: true, cupoFecha: Date.now() }));
+    acts.append(b);
+  }
+  if (coe.cupo && ['lista', 'sin_arrancar'].includes(e.estado)) {
+    const b = el('button', { class: 'btn', type: 'button', text: 'Liberar cupo' });
+    b.addEventListener('click', () => escribirCoe(uid, r.id, { cupo: false, cupoFecha: null }));
+    acts.append(b);
+  }
+  if (r.herramienta === 'otra' && !coe.herramientaHabilitada) {
+    const b = el('button', { class: 'btn pri', type: 'button', text: 'Habilitar herramienta' });
+    b.addEventListener('click', () => escribirCoe(uid, r.id, { herramientaHabilitada: true }));
+    acts.append(b);
+  }
+  if (e.tocaMitad) {
+    const b = el('button', { class: 'btn', type: 'button', text: 'Contacto de mitad hecho' });
+    b.addEventListener('click', () => escribirCoe(uid, r.id, { mitad: true }));
+    acts.append(b);
+  }
+  const nota = el('textarea', { rows: 2, 'aria-label': `Nota para ${r.titulo}`, placeholder: 'Nota para quien lleva el experimento' });
+  nota.value = coe.nota || '';
+  const guardarNota = el('button', { class: 'btn', type: 'button', text: 'Guardar nota' });
+  const err = el('div', { class: 'err', hidden: true, role: 'alert' });
+  guardarNota.addEventListener('click', () => {
+    const rev = N.revisar(nota.value);
+    if (!rev.limpio) { err.textContent = N.mensaje(rev); err.hidden = false; return; }
+    escribirCoe(uid, r.id, { nota: nota.value.trim() });
+  });
+  if (!['diseno', 'cerrada'].includes(e.estado)) art.append(acts, el('div', { class: 'f' }, nota, err), el('div', { class: 'acts' }, guardarNota));
+  return art;
+}
+
 /* ---------- Evaluación y decisión ---------- */
 function propuesta(exp = expActual()) {
   const r = (id) => respuestas(id, exp);
@@ -3646,6 +4151,11 @@ function cerrarDecision(exp, final) {
   exp.iteraciones = [...(exp.iteraciones || []), cierre];
   exp.decision = `${final.decision}${final.segunda ? ' + ' + final.segunda : ''}`;
   const destino = N.etapaTrasDecision(final.decision, r('resultado'));
+  // Al ajustar o repetir, la prueba anterior queda en el historial y la nueva empieza de cero.
+  if (destino !== 'cerrado' && exp.prueba) {
+    exp.pruebasAnteriores = [...(exp.pruebasAnteriores || []), exp.prueba];
+    exp.prueba = destino === 'resultado' ? { listo: Date.now() } : null;
+  }
   if (destino === 'hipotesis' || destino === 'diseno') {
     exp.iteracion = (exp.iteracion || 1) + 1; exp.repeticiones = 0;
     exp.respuestas.resultado = {}; exp.marcas.resultado = {}; exp.revisionFicha = null;
@@ -3653,8 +4163,8 @@ function cerrarDecision(exp, final) {
   if (destino === 'resultado') { exp.repeticiones = (exp.repeticiones || 0) + 1; exp.respuestas.resultado = {}; exp.marcas.resultado = {}; }
   exp.etapa = destino;
   exp.siguientePaso = destino;
-  S.vista = vistaDe(exp); S.pasoId = destino === 'cerrado' ? pasos(S.vista).at(-1).id : primerPendiente(S.vista);
-  alertaMain({ cerrado: 'Caso cerrado y guardado en el banco de casos.', hipotesis: `Ajustar: vuelves a Hipótesis con el intento ${exp.iteracion}.`, diseno: `Ajustar: vuelves a Diseño con el intento ${exp.iteracion}.`, resultado: 'Repetir: mide otra semana y vuelve aquí.' }[destino], 'info');
+  S.vista = vistaDe(exp); S.pasoId = S.vista === 'prueba' ? null : destino === 'cerrado' ? pasos(S.vista).at(-1).id : primerPendiente(S.vista);
+  alertaMain({ cerrado: 'Caso cerrado y guardado en el banco de casos.', hipotesis: `Ajustar: vuelves a Hipótesis con el intento ${exp.iteracion}.`, diseno: `Ajustar: vuelves a Diseño con el intento ${exp.iteracion}.`, resultado: 'Repetir: haz la prueba otra semana y anótala en Prueba.' }[destino], 'info');
   programarGuardado(); render();
 }
 
@@ -3687,6 +4197,8 @@ function archivos(exp) {
     if (exp.etapa === 'cerrado') out.push([base + 'cierre.md', exp.iteraciones.at(-1)]);
     if (!String(exp.decision || '').startsWith('sumado')) out.push([`banco-casos/${exp.id}.md`, N.bancoCasoMd(exp, pro, exp.iteraciones)]);
   }
+  const ayudas = exp.prueba?.ayudas || [];
+  if (ayudas.length) out.push([base + 'borrador-ayuda-coe.md', N.borradorAyudaCoeMd(exp, ayudas.at(-1), N.textoHerramienta(dis))]);
   if (res.m_incidente && res.m_incidente !== 'no') out.push([base + 'borrador-incidente.md', N.borradorIncidenteMd(exp, res, N.CONFIG.horas_aviso_incidente)]);
   if (final?.decision === 'integrar' && res.f4_confirma) out.push([base + 'borrador-comite.md', N.borradorComiteMd(exp, pro, final, res, pv)]);
   // ESTADO.md al final: pendientes ("no sé") de todas las etapas y salidas ya generadas.
@@ -3715,21 +4227,23 @@ function renderLateral() {
 /* ---------- Pantalla de inicio ---------- */
 function renderInicio() {
   const cont = $('tarjetas'); cont.replaceChildren();
-  $('tabCurso').classList.toggle('on', S.homeTab !== 'banco'); $('tabCurso').setAttribute('aria-pressed', String(S.homeTab !== 'banco'));
+  $('tabCurso').classList.toggle('on', S.homeTab === 'curso'); $('tabCurso').setAttribute('aria-pressed', String(S.homeTab === 'curso'));
+  $('tabCoe').classList.toggle('on', S.homeTab === 'coe'); $('tabCoe').setAttribute('aria-pressed', String(S.homeTab === 'coe'));
   $('tabBanco').classList.toggle('on', S.homeTab === 'banco'); $('tabBanco').setAttribute('aria-pressed', String(S.homeTab === 'banco'));
   const cerrados = S.exps.filter((e) => e.etapa === 'cerrado');
   $('tabBanco').textContent = `Banco de casos (${cerrados.length})`;
+  if (S.homeTab === 'coe') { renderTablero(cont); return; }
   const lista = S.homeTab === 'banco' ? cerrados : S.exps.filter((e) => e.etapa !== 'cerrado');
   if (!lista.length) {
     cont.append(el('div', { class: 'vacio' },
       el('b', { text: S.homeTab === 'banco' ? 'Aún no hay casos cerrados' : 'Empieza tu primer experimento' }),
-      el('p', { text: S.homeTab === 'banco' ? 'Cuando un experimento llegue a una decisión, queda aquí con su cierre.' : 'Son 4 etapas: problema, hipótesis, diseño del experimento y resultado. La página te ayuda con borradores en cada una.' })));
+      el('p', { text: S.homeTab === 'banco' ? 'Cuando un experimento llegue a una decisión, queda aquí con su cierre.' : 'Son 5 etapas: problema, hipótesis, diseño del experimento, prueba y resultado. La página te ayuda con borradores en cada una.' })));
     return;
   }
   for (const e of lista) {
-    const idx = ORDEN.indexOf(e.etapa);
-    const barra = el('div', { class: 'mini', 'aria-hidden': 'true' }, ...PESTANAS.map((_, i) => el('span', { class: i < idx ? 'hecha' : i === idx ? 'actual' : '' })));
-    const detalle = e.etapa === 'cerrado' ? `Cerrado: ${e.decision || ''}` : `Etapa ${idx + 1} de ${PESTANAS.length} · ${nombreEtapa(e.etapa)}`;
+    const vista = vistaDe(e), iv = e.etapa === 'cerrado' ? NAV.length : NAV.indexOf(vista);
+    const barra = el('div', { class: 'mini', 'aria-hidden': 'true' }, ...NAV.map((_, i) => el('span', { class: i < iv ? 'hecha' : i === iv ? 'actual' : '' })));
+    const detalle = e.etapa === 'cerrado' ? `Cerrado: ${e.decision || ''}` : `Etapa ${iv + 1} de ${NAV.length} · ${nombreVista(vista)}${vista === 'prueba' ? ` · ${textoEstado(estadoPrueba(e))}` : ''}`;
     const btn = el('button', { class: 'btn pri', type: 'button', text: e.etapa === 'cerrado' ? 'Ver cierre' : 'Continuar', 'aria-label': `${e.etapa === 'cerrado' ? 'Ver cierre' : 'Continuar'}: ${e.titulo || 'Sin título'}` });
     btn.addEventListener('click', () => abrirExperimento(e.id));
     cont.append(el('article', { class: 'tarjeta' },
@@ -3782,6 +4296,7 @@ $('btnArchivos').addEventListener('click', () => { S.cajon = !S.cajon; renderLat
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && S.cajon) { S.cajon = false; renderLateral(); $('btnArchivos').focus(); } });
 $('tabCurso').addEventListener('click', () => { S.homeTab = 'curso'; renderInicio(); });
 $('tabBanco').addEventListener('click', () => { S.homeTab = 'banco'; renderInicio(); });
+$('tabCoe').addEventListener('click', () => { S.homeTab = 'coe'; renderInicio(); });
 // Ctrl+Enter (o Cmd+Enter) pasa al siguiente paso.
 $('main').addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); document.activeElement?.dispatchEvent(new Event('change')); $('btnSiguiente')?.click(); }
@@ -3806,7 +4321,12 @@ render();
   S.uid = user ? await user.id().catch(() => null) : null;
   if (!db || !S.uid) return;
   S.db = db;
+  S.user = user;
   pildoraGuardado('Guardado: privado en tu cuenta', 'on');
+  // Seguimiento con el CoE: el resumen de cada experimento y lo que responde el CoE.
+  S.seguimientoActivo = true;
+  escucharSeguimiento();
+  user.canEdit().then((ok) => { S.esCoe = !!ok; if (ok) { $('tabCoe').hidden = false; escucharTablero(); } }).catch(() => {});
   // Los enfoques por unidad de la versión anterior solo se leen para migrar experimentos viejos.
   try { for (const d of (await colEnf().get()).docs) { const v = d.data(); S.enfoquesV1[v.slug] = v; } } catch { /* sin enfoques anteriores */ }
   // Lo que se hizo en este navegador antes de conectar la cuenta pasa a la cuenta.
@@ -3820,6 +4340,7 @@ render();
     const sinSubir = S.exps.filter((e) => !remotos.some((r) => r.id === e.id));
     const actual = expActual();
     S.exps = [...sinSubir, ...remotos.map((r) => (actual && r.id === actual.id && (S.guardando || timer) ? actual : migrar(JSON.parse(JSON.stringify(r)))))];
+    if (!snap.metadata.fromCache && !S.expsCargados) { S.expsCargados = true; sincronizarSeguimiento(); }
     const enFoco = document.activeElement && document.activeElement.closest && document.activeElement.closest('#main');
     if (!enFoco) render(); else renderLateral();
   }, () => pildoraGuardado('Guardado: no disponible', 'off'));

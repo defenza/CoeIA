@@ -1,0 +1,12 @@
+{
+  "nota": "Permisos que declara la página en claude.ai. Cada persona escribe solo su seguimiento; el CoE (Editores y dueño) lee todos y anota en ellos. Declarar ANTES de publicar esta versión.",
+  "capabilities": {
+    "db": { "rules": [
+      { "path": "seguimiento", "read": "admin", "write": "admin" },
+      { "path": "seguimiento/{self}", "read": "interact", "write": "interact" }
+    ] },
+    "downloads": {},
+    "sample": {},
+    "user": { "scopes": ["profile"] }
+  }
+}

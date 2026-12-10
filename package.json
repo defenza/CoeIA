@@ -1,0 +1,9 @@
+{
+  "name": "coeia",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test pruebas/*.test.mjs",
+    "test:navegador": "node pruebas/navegador.mjs && node pruebas/demo.mjs"
+  }
+}
