@@ -10,10 +10,25 @@ Páginas del CoE de IA, copiadas tal como están publicadas en claude.ai el 10 d
 
 Cada página es un solo `index.html`. Fuera de claude.ai se abre y se responde, pero no guarda en la base del CoE ni llama a la IA.
 
-## Pendiente de rehacer
+## Qué hay en el repositorio
 
-Se perdió al cambiar de contenedor y no estaba en ningún repositorio:
+| Ruta | Qué es |
+|---|---|
+| `paginas/experimentar/` | La guía **con** el acompañamiento del CoE (etapa de Prueba, cupos, tablero). Todavía no está publicada: en claude.ai sigue la versión sin acompañamiento. |
+| `paginas/*/declaracion.json` | Los permisos que cada página declara en claude.ai. |
+| `entregables/champions/` | Perfil de Champion, assessment y cómo encontrar Champions. |
+| `entregables/comite/` | Láminas para el Comité (`laminas-comite.pptx`) y el script que las genera. |
+| `pruebas/` | Pruebas de la lógica y recorridos en el navegador. |
 
-- Acompañamiento del CoE dentro de la guía real (etapa de Prueba, cupos, tablero) y sus pruebas.
-- Documentos del perfil y del assessment de Champions.
-- Láminas para el Comité.
+## Pruebas
+
+```bash
+npm test                 # lógica de la guía y del assessment (node --test)
+npm run test:navegador   # guía con una cuenta simulada de claude.ai, y la demo (requiere Playwright)
+```
+
+## Antes de publicar la guía con acompañamiento
+
+1. Declarar en claude.ai los permisos de `paginas/experimentar/declaracion.json` (reglas de `seguimiento`). Hoy la guía publicada no tiene reglas.
+2. Publicar `paginas/experimentar/index.html` sobre la guía.
+3. Dar acceso de Colaborador a quienes proponen experimentos, y de Editor al equipo del CoE.
