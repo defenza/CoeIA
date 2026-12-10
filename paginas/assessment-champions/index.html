@@ -1,0 +1,583 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Perfil de Champion</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+/* Una columna de lectura: encabezado, cuestionario en bloques numerados, resultado como ficha. Misma familia visual que experImentAr. */
+:root{
+  --bg:#f6f5f1; --surface:#ffffff; --sunk:#efede6; --ink:#16150f; --muted:#5d5b52; --line:#dddbd2; --campo:#8c897d;
+  --accent:#ffd500; --accent-ink:#1a1700; --ok:#276b2b; --ok-bg:#e7f3e7; --warn:#8a5d00; --warn-bg:#fbf1d6; --bad:#b3261e; --bad-bg:#fbe6e4; --info:#2f4f7f; --info-bg:#eef1f6;
+  --verde:#276b2b; --amarillo:#8a5d00; --rojo:#b3261e;
+  --f-display:"Archivo","Helvetica Neue",Arial,sans-serif; --f-body:"Source Sans 3","Segoe UI",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#12120e; --surface:#1c1b16; --sunk:#16150f; --ink:#f0eee4; --muted:#aaa697; --line:#34322a; --campo:#77735f;
+  --ok:#7fc683; --ok-bg:#1d2c1d; --warn:#e9b949; --warn-bg:#30280f; --bad:#f08a80; --bad-bg:#341b18; --info:#a9c1ea; --info-bg:#1b2232;
+  --verde:#7fc683; --amarillo:#e9b949; --rojo:#f08a80; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12120e; --surface:#1c1b16; --sunk:#16150f; --ink:#f0eee4; --muted:#aaa697; --line:#34322a; --campo:#77735f;
+  --ok:#7fc683; --ok-bg:#1d2c1d; --warn:#e9b949; --warn-bg:#30280f; --bad:#f08a80; --bad-bg:#341b18; --info:#a9c1ea; --info-bg:#1b2232;
+  --verde:#7fc683; --amarillo:#e9b949; --rojo:#f08a80; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+header{display:flex;flex-direction:column;gap:4px}
+.kicker{margin:0;font:600 12px var(--f-body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+h1{font-family:var(--f-display);font-weight:800;font-size:32px;line-height:1.1;margin:0;text-wrap:balance}
+h1 mark{background:linear-gradient(transparent 62%,var(--accent) 62%);color:inherit;padding:0 2px}
+h2{font-family:var(--f-display);font-size:20px;margin:0;text-wrap:balance}
+h3{font-family:var(--f-display);font-size:16px;margin:0}
+p{margin:0}
+.lead{color:var(--muted);max-width:62ch}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{font:600 14px var(--f-body);border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:8px;padding:7px 14px;cursor:pointer}
+.tab[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:22px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.pasos{display:flex;gap:6px;align-items:center;font:600 13px var(--f-body);color:var(--muted)}
+.pasos span{padding:3px 10px;border-radius:999px;background:var(--sunk)}
+.pasos span.on{background:var(--accent);color:var(--accent-ink)}
+.q{display:flex;flex-direction:column;gap:8px;padding-top:16px;border-top:1px solid var(--line);min-width:0}
+.q:first-of-type{border-top:0;padding-top:0}
+.q .num{font:600 12px var(--f-body);color:var(--muted);letter-spacing:.04em}
+.q legend,.q label.t{font-weight:600;font-size:16px;padding:0}
+.q .ayuda{font-size:14px;color:var(--muted)}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:9px 12px;cursor:pointer;font-size:15px;background:var(--bg)}
+.opt:has(input:checked){border-color:var(--ink);background:var(--surface);box-shadow:inset 3px 0 0 var(--accent)}
+.opt input{margin-top:4px;accent-color:var(--ink)}
+input[type=text],input[type=number],input[type=email]{font:16px var(--f-body);padding:9px 11px;border:1px solid var(--campo);border-radius:8px;background:var(--bg);color:var(--ink);width:100%}
+.minutos{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.minutos input[type=number]{width:120px}
+.err{font-size:14px;color:var(--bad);background:var(--bad-bg);border-radius:6px;padding:6px 10px}
+.q.falta{box-shadow:-12px 0 0 -9px var(--bad)}
+.btn{font:600 15px var(--f-body);border-radius:8px;padding:10px 18px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn:focus-visible,input:focus-visible,.tab:focus-visible,.link:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.status{font-size:14px;color:var(--muted)}
+.link{font:inherit;font-size:14px;background:none;border:0;color:var(--info);text-decoration:underline;cursor:pointer;padding:0}
+.box{border-radius:8px;padding:12px 14px;font-size:15px}
+.box.info{background:var(--info-bg);color:var(--info)} .box.ok{background:var(--ok-bg);color:var(--ok)} .box.warn{background:var(--warn-bg);color:var(--warn)}
+.promesas{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:15px}
+.uso{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--bg)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer;font-weight:600;font-size:14px;background:var(--surface)}
+.chip:has(input:checked){border-color:currentColor}
+.chip.verde{color:var(--verde)} .chip.amarillo{color:var(--amarillo)} .chip.rojo{color:var(--rojo)}
+.chip input{accent-color:currentColor;margin:0}
+.ficha{display:flex;flex-direction:column;gap:14px}
+.perfil{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;border-bottom:3px solid var(--accent);padding-bottom:12px}
+.perfil h2{font-size:34px}
+.papel{font:600 14px var(--f-body);background:var(--accent);color:var(--accent-ink);border-radius:6px;padding:5px 12px}
+.escalera{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.peldano{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.peldano b{color:var(--ink);font-family:var(--f-display)}
+.peldano.yo{border-color:var(--ink);background:var(--accent);color:var(--accent-ink)} .peldano.yo b{color:var(--accent-ink)}
+dl.par{display:grid;grid-template-columns:minmax(140px,max-content) minmax(0,1fr);gap:6px 14px;margin:0;font-size:15px}
+dl.par dt{color:var(--muted)} dl.par dd{margin:0}
+.req{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.req li{display:flex;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:15px;flex-wrap:wrap}
+.estado{font:600 12px var(--f-body);text-transform:uppercase;letter-spacing:.05em;border-radius:4px;padding:2px 8px}
+.estado.cumple{background:var(--ok-bg);color:var(--ok)} .estado.duda{background:var(--warn-bg);color:var(--warn)} .estado.falta{background:var(--bad-bg);color:var(--bad)}
+.metricas{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.metrica{background:var(--sunk);border-radius:8px;padding:10px 12px}
+.metrica span{display:block;font-size:13px;color:var(--muted)} .metrica b{font:800 24px var(--f-display);font-variant-numeric:tabular-nums}
+.tabla{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+.tabla table{border-collapse:collapse;width:100%;font-size:14px;min-width:520px}
+.tabla th{text-align:left;font-weight:600;background:var(--sunk);padding:7px 10px;border-bottom:1px solid var(--line)}
+.tabla td{padding:7px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.tabla td.n,.tabla th.n{text-align:right}
+.candidatos{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.cand{border:1px solid var(--line);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.cand h3{font-size:15px}
+.vacio{border:1px dashed var(--line);border-radius:8px;padding:18px;color:var(--muted)}
+.pie{font-size:13px;color:var(--muted)}
+@media (max-width:560px){h1{font-size:26px}.perfil h2{font-size:28px}.escalera{grid-template-columns:1fr}dl.par{grid-template-columns:1fr}dl.par dt{margin-top:6px}.panel{padding:16px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="kicker">CoE de IA · Universidad de los Andes · Red de Champions</p>
+    <h1>¿Qué <mark>perfil</mark> tienes con la IA?</h1>
+    <p class="lead">Cinco minutos para saber en qué punto estás y qué te puede ofrecer el CoE de IA. No es un examen ni una evaluación de desempeño.</p>
+  </header>
+  <nav class="tabs" id="tabs" hidden aria-label="Vistas">
+    <button type="button" class="tab" id="tabResponder" aria-pressed="true">Responder</button>
+    <button type="button" class="tab" id="tabMapa" aria-pressed="false">Mapa del CoE</button>
+  </nav>
+  <main class="panel" id="main" aria-live="polite"></main>
+  <p class="pie" id="pie"></p>
+</div>
+
+<script>
+const LOGICA = {};
+(() => {
+// Filtro determinista de datos rojos. Capa 1 del guardrail (especificación, sección 5).
+// Devuelve el TIPO y la POSICIÓN de cada hallazgo, nunca su valor.
+
+const PATRONES = [
+  { tipo: 'correo', re: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g },
+  { tipo: 'teléfono', re: /(?:\+?57[\s-]?)?\b3\d{2}[\s-]?\d{3}[\s-]?\d{4}\b/g },
+  // Código estudiantil Uniandes: 9 dígitos que empiezan por 19 o 20 (pendiente confirmar formato exacto).
+  { tipo: 'código estudiantil', re: /\b(?:19|20)\d{7}\b/g },
+  // Cédula o documento: 7 a 10 dígitos seguidos, o con puntos de miles (1.020.345.678).
+  // Limitación conocida: también marca cifras grandes escritas sin separadores (por ejemplo 1500000).
+  { tipo: 'documento de identidad', re: /\b\d{1,3}(?:\.\d{3}){2,3}\b|\b\d{7,10}\b/g },
+];
+
+/**
+ * Revisa un texto. Devuelve { limpio, hallazgos: [{tipo, inicio, fin}] }.
+ * Un mismo tramo se informa una sola vez, con el primer tipo que lo detecta.
+ */
+function revisar(texto) {
+  const t = String(texto ?? '');
+  const hallazgos = [];
+  const ocupado = [];
+  for (const { tipo, re } of PATRONES) {
+    re.lastIndex = 0;
+    for (const m of t.matchAll(re)) {
+      const inicio = m.index, fin = m.index + m[0].length;
+      if (ocupado.some(([a, b]) => inicio < b && fin > a)) continue;
+      ocupado.push([inicio, fin]);
+      hallazgos.push({ tipo, inicio, fin });
+    }
+  }
+  hallazgos.sort((a, b) => a.inicio - b.inicio);
+  return { limpio: hallazgos.length === 0, hallazgos };
+}
+
+/** Mensaje para la persona: tipos encontrados, sin mostrar los valores. */
+function mensaje(resultado) {
+  if (resultado.limpio) return '';
+  const tipos = [...new Set(resultado.hallazgos.map((h) => h.tipo))];
+  return `Se detectó ${tipos.join(', ')}. No se guardó ni se envió. Escribe el texto sin datos de personas.`;
+}
+
+/** Reemplaza cada hallazgo por [REDACTADO]. Se usa en el registro de medición. */
+function redactar(texto) {
+  const t = String(texto ?? '');
+  const { hallazgos } = revisar(t);
+  let out = '', i = 0;
+  for (const h of hallazgos) { out += t.slice(i, h.inicio) + '[REDACTADO]'; i = h.fin; }
+  return out + t.slice(i);
+}
+
+Object.assign(LOGICA, { revisar, mensaje, redactar });
+})();
+(() => {
+// Assessment de perfiles de Champions: preguntas y reglas. Fuente: ../assessment-champions.md (v0.2).
+// Tres perfiles: curioso, Champion y Champion mentor. Las reglas están a la vista.
+
+const VERSION = 2;
+
+const EXPERIENCIA = ['construyo', 'participe', 'dsit'];
+
+const PARTE_A = [
+  { id: 'dependencia', tipo: 'texto', pregunta: '¿En qué dependencia trabajas?', ayuda: 'El nombre de la dependencia, sin tu nombre.' },
+  { id: 'frecuencia', tipo: 'una', pregunta: '¿Con qué frecuencia usas IA en tu trabajo?', opciones: [['diario', 'A diario'], ['semanal', 'Cada semana'], ['ocasional', 'De vez en cuando'], ['nunca', 'Todavía no']] },
+  { id: 'hecho', tipo: 'varias', pregunta: '¿Qué has hecho con IA?', ayuda: 'Marca todas las que apliquen.', opciones: [
+    ['propias', 'La uso en tareas mías'],
+    ['plantillas', 'Tengo instrucciones o plantillas que reuso'],
+    ['ensena', 'Le he enseñado a colegas'],
+    ['construyo', 'Construí algo que otros usan: un asistente, una automatización, un agente'],
+    ['participe', 'Participé en implementar una solución con IA en la Universidad'],
+    ['dsit', 'Lo hice con DSIT o con un proveedor'],
+    ['cursos', 'Tomé cursos de IA'],
+    ['ninguna', 'Ninguna de las anteriores'],
+  ] },
+  { id: 'resultados', tipo: 'varias', si: (a) => EXPERIENCIA.some((x) => (a.hecho || []).includes(x)), pregunta: '¿Qué resultados ha tenido esa solución?', ayuda: 'Marca los que se hayan visto en la práctica.', opciones: [
+    ['tiempo', 'Ahorro de tiempo operativo'],
+    ['procesos', 'Procesos más ágiles o con menos pasos'],
+    ['calidad', 'Mejor calidad de las respuestas o productos'],
+    ['decisiones', 'Apoyo a la toma de decisiones'],
+    ['experiencia', 'Mejor experiencia para estudiantes, profesores o personal administrativo'],
+    ['conocimiento', 'Conocimiento institucional documentado'],
+    ['aun_no', 'Todavía no hay resultados que se puedan ver'],
+  ] },
+  { id: 'tarea', tipo: 'texto', pregunta: '¿Para qué tarea la usas o te gustaría usarla?', ayuda: 'Una frase, sin nombres ni datos de personas.', filtrar: true },
+  { id: 'ahorro', tipo: 'minutos', pregunta: '¿Cuánto tiempo te ahorra, más o menos, cada vez que la usas?', ayuda: 'En minutos. Si no lo sabes, marca «No sé».' },
+  { id: 'revisa', tipo: 'una', pregunta: '¿Revisas lo que produce la IA antes de usarlo?', opciones: [['siempre', 'Siempre'], ['a_veces', 'A veces'], ['casi_nunca', 'Casi nunca'], ['no_usa', 'Todavía no la uso']] },
+  { id: 'buscan', tipo: 'una', pregunta: '¿Tus colegas te buscan para preguntarte de IA?', opciones: [['seguido', 'Seguido'], ['a_veces', 'A veces'], ['no', 'No']] },
+  { id: 'herramienta', tipo: 'una', pregunta: '¿Con qué herramienta?', opciones: [['Chatmigo', 'Chatmigo'], ['ChatGPT', 'ChatGPT'], ['Microsoft Copilot', 'Microsoft Copilot'], ['Gemini', 'Gemini'], ['otra', 'Otra'], ['prefiero_no', 'Prefiero no decir']] },
+  { id: 'interes', tipo: 'una', pregunta: '¿Qué te interesa?', opciones: [['contar', 'Contar lo que hago'], ['probar', 'Probarlo con acompañamiento y medirlo'], ['aprender', 'Aprender'], ['enterarme', 'Solo enterarme']] },
+];
+
+/** Preguntas de la Parte 1 que aplican con lo respondido hasta ahora. */
+const preguntasA = (a = {}) => PARTE_A.filter((q) => !q.si || q.si(a));
+
+const PARTE_B = [
+  { id: 'proceso', requisito: 'Conoce el proceso por dentro', pregunta: '¿Haces o coordinas la tarea que quieres mejorar?', opciones: [['hago', 'La hago yo'], ['coordino', 'La coordino'], ['otra_area', 'La conozco, pero la hace otra área'], ['no', 'No']], cumple: ['hago', 'coordino'], duda: [] },
+  { id: 'tolerancia', requisito: 'Tolera que algo no funcione', pregunta: 'Cuando la IA no te da lo que esperabas, ¿qué haces normalmente?', opciones: [['ajusto', 'Ajusto la instrucción y vuelvo a probar'], ['busco', 'Busco cómo lo hacen otros'], ['a_mano', 'Lo hago a mano y lo dejo así'], ['no_sirve', 'Concluyo que la IA no sirve para eso']], cumple: ['ajusto', 'busco'], duda: [] },
+  { id: 'jefe', requisito: 'Respaldo de su jefe', pregunta: '¿Tu jefe sabe que usas IA y lo apoya?', opciones: [['apoya', 'Sí, lo apoya'], ['sabe', 'Lo sabe, pero no se ha pronunciado'], ['no_sabe', 'No lo sabe'], ['prefiero_no', 'Prefiero no decir']], cumple: ['apoya'], duda: ['sabe', 'no_sabe', 'prefiero_no'] },
+  { id: 'datos', requisito: 'Criterio con datos de personas', pregunta: 'Clasifica estos tres usos', tipo: 'ejercicio' },
+  { id: 'tiempo', requisito: 'Compromiso de dedicación', pregunta: '¿Podrías dedicar 2 horas por semana durante un semestre, con el aval de tu jefe, a experimentar y a la Red de Champions?', opciones: [['si', 'Sí'], ['ajustes', 'Sí, con ajustes'], ['no', 'No por ahora']], cumple: ['si', 'ajustes'], duda: [] },
+];
+
+// Borrador: los ejemplos se validan con Frente 3 antes de lanzar.
+const EJERCICIO_DATOS = [
+  { id: 'd1', uso: 'Pedirle a la IA un resumen del reglamento de compras publicado en la página de la Universidad', correcta: 'verde', porque: 'Es información pública.' },
+  { id: 'd2', uso: 'Redactar respuestas con el procedimiento interno de la oficina, sin nombres de personas', correcta: 'amarillo', porque: 'Es información interna: necesita revisión de datos.' },
+  { id: 'd3', uso: 'Pegar la lista de estudiantes con sus notas para que la IA diga quién va mal', correcta: 'rojo', porque: 'Identifica a personas: no se usa.' },
+];
+const COLORES = [['verde', 'Verde'], ['amarillo', 'Amarillo'], ['rojo', 'Rojo']];
+
+const PERFILES = {
+  mentor: { nombre: 'Champion mentor', papel: 'Acompaña a otros Champions', mensaje: 'Ya implementaste una solución con IA que dio resultados, y tus colegas te buscan. Eso es un Champion completo: queremos tu caso en el banco de la Universidad y que acompañes a los Champions que empiezan.', ofrecemos: 'Tu caso visible en el banco, acompañar a Champions nuevos y acceso anticipado a herramientas y formación del CoE.' },
+  champion: { nombre: 'Champion', papel: 'Lleva experimentos en su unidad', mensaje: 'Usas IA en tu trabajo y sabes lo que te aporta. Te ayudamos a probarlo con una herramienta segura, medirlo y conseguir tiempo para eso. Cuando cierres tu primer experimento con evidencia, tendrás lo que pide un Champion mentor.', ofrecemos: 'Herramienta segura, medir lo que haces y 2 horas protegidas por semana.' },
+  curioso: { nombre: 'Curioso', papel: 'Voluntario, luego Champion', mensaje: 'Te interesa la IA y quieres llevarla a tu trabajo. Te invitamos a los talleres y a ser voluntario en un experimento; desde ahí puedes llegar a Champion.', ofrecemos: 'Talleres y un lugar como voluntario en un experimento.' },
+  informacion: { nombre: 'Solo información', papel: 'Informado', mensaje: 'Te mantendremos al tanto de lo que hace el CoE de IA.', ofrecemos: 'Noticias del CoE de IA.' },
+};
+const ORDEN_PERFILES = ['curioso', 'champion', 'mentor'];
+
+const RESULTADOS_B = {
+  listo: { nombre: 'Listo', mensaje: 'Cumples los 5 requisitos. Te contactaremos para una conversación corta de confirmación.' },
+  con_dudas: { nombre: 'Listo con dudas', mensaje: 'Estás cerca. En la conversación vemos los requisitos que quedaron abiertos y cómo cubrirlos.' },
+  todavia_no: { nombre: 'Todavía no', mensaje: 'Te invitamos como voluntario en un experimento, y a repetir el assessment en la ola siguiente.' },
+};
+
+const tiene = (lista, x) => Array.isArray(lista) && lista.includes(x);
+/** Experiencia demostrada: implementó o participó en una solución que ya dio al menos un resultado visible. */
+function experienciaDemostrada(a = {}) {
+  const implemento = EXPERIENCIA.some((x) => tiene(a.hecho, x));
+  const resultados = (a.resultados || []).filter((r) => r !== 'aun_no');
+  return implemento && resultados.length > 0;
+}
+
+/** Perfil con la regla que lo decidió. Se aplican en orden: mentor, Champion, curioso, solo información. */
+function calcularPerfil(a = {}) {
+  const experiencia = experienciaDemostrada(a);
+  if (experiencia && a.buscan === 'seguido') return { perfil: 'mentor', regla: 'Implementó una solución con IA que dio resultados visibles, y sus colegas lo buscan seguido.' };
+  const frecuente = a.frecuencia === 'diario' || a.frecuencia === 'semanal';
+  const sabeAhorro = Number.isFinite(a.ahorro) && a.ahorro > 0;
+  if (frecuente && tiene(a.hecho, 'propias') && (sabeAhorro || tiene(a.hecho, 'plantillas'))) {
+    return { perfil: 'champion', regla: `Usa IA ${a.frecuencia === 'diario' ? 'a diario' : 'cada semana'} en tareas suyas y ${sabeAhorro ? 'sabe cuánto le ahorra' : 'reusa instrucciones o plantillas'}.` };
+  }
+  if (experiencia) return { perfil: 'champion', regla: 'Implementó una solución con IA que dio resultados visibles. Le falta que sus colegas lo busquen para ser mentor.' };
+  if (['contar', 'probar', 'aprender'].includes(a.interes) || tiene(a.hecho, 'cursos')) return { perfil: 'curioso', regla: 'Le interesa aprender o probar, o tomó cursos, pero todavía no usa la IA de forma frecuente y medida.' };
+  return { perfil: 'informacion', regla: 'Solo quiere enterarse por ahora.' };
+}
+
+/** Señales para la conversación. No cambian el perfil. */
+function senales(a = {}, perfil = calcularPerfil(a).perfil) {
+  const out = [];
+  if (perfil === 'champion' && (a.interes === 'probar' || a.buscan === 'seguido')) out.push({ id: 'ola', texto: 'Prioridad para la ola 1', paraTi: 'Estás entre las primeras personas que buscaremos para la ola 1.' });
+  if (perfil !== 'mentor' && a.buscan === 'seguido') out.push({ id: 'influencia', texto: 'Influencia sin cargo: sus colegas lo buscan', paraTi: 'Tus colegas te buscan para preguntarte de IA. Eso es influencia, aunque no tengas un cargo para eso, y es lo que se pide a un Champion mentor.' });
+  if (a.revisa === 'casi_nunca') out.push({ id: 'sin_revision', texto: 'Casi nunca revisa lo que produce la IA: conviene la sesión de uso crítico', paraTi: 'Casi nunca revisas lo que produce la IA antes de usarlo. Te recomendamos la sesión de uso crítico: la IA se equivoca con seguridad.' });
+  return out;
+}
+
+/** La Parte 2 es para quien quiere probar con acompañamiento y para todo Champion mentor. */
+const muestraParteB = (a = {}) => a.interes === 'probar' || calcularPerfil(a).perfil === 'mentor';
+
+/** Cada requisito queda en cumple, duda o falta; el resultado sale de cuántos faltan. */
+function evaluarParteB(b = {}) {
+  const requisitos = PARTE_B.map((q) => {
+    if (q.tipo === 'ejercicio') {
+      const aciertos = EJERCICIO_DATOS.filter((d) => b.datos?.[d.id] === d.correcta).length;
+      return { id: q.id, requisito: q.requisito, estado: aciertos === 3 ? 'cumple' : aciertos === 2 ? 'duda' : 'falta', detalle: `${aciertos} de 3 bien clasificados` };
+    }
+    const v = b[q.id];
+    const estado = q.cumple.includes(v) ? 'cumple' : q.duda.includes(v) ? 'duda' : 'falta';
+    return { id: q.id, requisito: q.requisito, estado, detalle: q.opciones.find(([k]) => k === v)?.[1] || 'Sin respuesta' };
+  });
+  const faltan = requisitos.filter((r) => r.estado === 'falta').length;
+  const resultado = faltan >= 3 ? 'todavia_no' : requisitos.every((r) => r.estado === 'cumple') ? 'listo' : 'con_dudas';
+  return { resultado, requisitos };
+}
+
+/** Qué falta responder. Solo cuentan las preguntas que aplican. */
+function faltantesA(a = {}) {
+  return preguntasA(a).filter((q) => {
+    const v = a[q.id];
+    if (q.tipo === 'varias') return !Array.isArray(v) || !v.length;
+    if (q.tipo === 'minutos') return v === undefined;
+    return v == null || String(v).trim() === '';
+  }).map((q) => q.id);
+}
+function faltantesB(b = {}) {
+  return PARTE_B.filter((q) => (q.tipo === 'ejercicio' ? EJERCICIO_DATOS.some((d) => !b.datos?.[d.id]) : !b[q.id])).map((q) => q.id);
+}
+
+/** Lo que se guarda: respuestas que aplican, perfil calculado y consentimiento de contacto. */
+function registro(a, b, contacto, ahora = Date.now()) {
+  const aplica = Object.fromEntries(preguntasA(a).map((q) => [q.id, a[q.id]]));
+  const { perfil, regla } = calcularPerfil(aplica);
+  const parteB = muestraParteB(aplica) && b ? evaluarParteB(b) : null;
+  return {
+    version: VERSION, fecha: ahora, a: aplica, b: parteB ? b : null, perfil, regla,
+    senales: senales(aplica, perfil).map((s) => s.id), resultadoB: parteB?.resultado || null,
+    requisitosAbiertos: parteB ? parteB.requisitos.filter((r) => r.estado !== 'cumple').map((r) => r.id) : [],
+    contacto: !!contacto?.acepta, correo: contacto?.acepta ? String(contacto.correo || '').trim() : '',
+  };
+}
+
+/** Mapa del CoE: conteos por dependencia y perfil, con la dependencia normalizada. */
+function mapa(registros = []) {
+  const clave = (d) => String(d || 'Sin dependencia').trim().replace(/\s+/g, ' ').toLowerCase();
+  const filas = new Map();
+  const total = { mentor: 0, champion: 0, curioso: 0, informacion: 0 };
+  for (const r of registros) {
+    const k = clave(r.a?.dependencia);
+    if (!filas.has(k)) filas.set(k, { dependencia: String(r.a?.dependencia || 'Sin dependencia').trim(), mentor: 0, champion: 0, curioso: 0, informacion: 0, total: 0, ola: 0 });
+    const f = filas.get(k);
+    f[r.perfil] = (f[r.perfil] || 0) + 1; f.total++; total[r.perfil] = (total[r.perfil] || 0) + 1;
+    if ((r.senales || []).includes('ola')) f.ola++;
+  }
+  return { total, respuestas: registros.length, dependencias: [...filas.values()].sort((x, y) => y.total - x.total || x.dependencia.localeCompare(y.dependencia, 'es')) };
+}
+
+Object.assign(LOGICA, { VERSION, PARTE_A, preguntasA, PARTE_B, EJERCICIO_DATOS, COLORES, PERFILES, ORDEN_PERFILES, RESULTADOS_B, experienciaDemostrada, calcularPerfil, senales, muestraParteB, evaluarParteB, faltantesA, faltantesB, registro, mapa });
+})();
+</script>
+<script>
+const L = LOGICA;
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...hijos) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') n.className = v; else if (k === 'text') n.textContent = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else if (v !== false && v != null) n.setAttribute(k, v === true ? '' : v);
+  }
+  for (const h of hijos.flat()) if (h != null && h !== false) n.append(h);
+  return n;
+};
+
+const S = { vista: 'inicio', a: {}, b: { datos: {} }, contacto: { acepta: false, correo: '' }, reg: null, db: null, user: null, uid: null, esCoe: false, guardado: '', faltan: [], respuestas: [], mapaError: false, tab: 'responder' };
+
+/* ---------- Pantallas de quien responde ---------- */
+function render() {
+  $('tabResponder').setAttribute('aria-pressed', String(S.tab === 'responder'));
+  $('tabMapa').setAttribute('aria-pressed', String(S.tab === 'mapa'));
+  const main = $('main'); main.replaceChildren();
+  if (S.tab === 'mapa') return renderMapa(main);
+  ({ inicio: renderInicio, a: renderParteA, b: renderParteB, resultado: renderResultado })[S.vista](main);
+}
+function irA(vista) { S.vista = vista; S.faltan = []; render(); window.scrollTo({ top: 0 }); const h = $('main').querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
+
+function renderInicio(main) {
+  main.append(
+    el('h2', { text: 'Antes de empezar' }),
+    el('ul', { class: 'promesas' },
+      el('li', { text: 'Parte 1, para todos: 9 o 10 preguntas sobre lo que haces hoy con IA. Unos 3 minutos.' }),
+      el('li', { text: 'Parte 2, solo si quieres probar la IA con acompañamiento: 5 preguntas sobre tu disposición a ser Champion. Unos 2 minutos.' }),
+      el('li', { text: 'Al terminar ves tu perfil, por qué quedaste ahí y qué te ofrecemos.' })),
+    el('div', { class: 'box info', text: S.db ? 'Tus respuestas se guardan con tu cuenta y solo las ve el equipo del CoE de IA. Tu nombre aparece en el mapa del CoE solo si aceptas que te contacten. No escribas nombres ni datos de personas.' : 'Puedes responder y ver tu perfil. Para que tus respuestas lleguen al CoE de IA, abre este enlace en claude.ai con tu cuenta.' }),
+    el('div', { class: 'acts' }, el('button', { class: 'btn pri', type: 'button', text: 'Empezar', onclick: () => irA('a') })));
+  if (S.reg) main.append(el('p', { class: 'status' }, 'Ya respondiste antes. ', el('button', { class: 'link', type: 'button', text: 'Ver mi perfil', onclick: () => irA('resultado') })));
+}
+
+function pasos(actual) {
+  const conB = L.muestraParteB(S.a);
+  return el('div', { class: 'pasos', 'aria-label': 'Avance' }, el('span', { class: actual === 'a' ? 'on' : '', text: 'Parte 1' }), conB || actual === 'b' ? el('span', { class: actual === 'b' ? 'on' : '', text: 'Parte 2' }) : null, el('span', { text: 'Tu perfil' }));
+}
+
+function opciones(nombre, lista, valor, alCambiar, varias = false) {
+  return el('div', { class: 'opts' }, ...lista.map(([v, t], k) => {
+    const marcado = varias ? (valor || []).includes(v) : valor === v;
+    const inp = el('input', { type: varias ? 'checkbox' : 'radio', name: nombre, id: `${nombre}-${k}`, value: v, checked: marcado });
+    inp.addEventListener('change', () => alCambiar(v, inp.checked));
+    return el('label', { class: 'opt', for: `${nombre}-${k}` }, inp, el('span', { text: t }));
+  }));
+}
+
+function pregunta(q, i, total) {
+  const caja = el('fieldset', { class: `q${S.faltan.includes(q.id) ? ' falta' : ''}`, id: `q-${q.id}` });
+  const titulo = q.tipo === 'texto' ? el('label', { class: 't', for: `in-${q.id}`, text: q.pregunta }) : el('legend', { text: q.pregunta });
+  caja.append(el('span', { class: 'num', text: `Pregunta ${i + 1} de ${total}` }), titulo);
+  if (q.ayuda) caja.append(el('p', { class: 'ayuda', text: q.ayuda }));
+  const err = el('div', { class: 'err', role: 'alert', hidden: true });
+  if (q.tipo === 'una') caja.append(opciones(q.id, q.opciones, S.a[q.id], (v) => { S.a[q.id] = v; if (q.id === 'interes' || q.id === 'buscan') render(); }));
+  if (q.tipo === 'varias') caja.append(opciones(q.id, q.opciones, S.a[q.id], (v, on) => {
+    let actual = (S.a[q.id] || []).filter((x) => x !== v);
+    if (on) actual = v === 'ninguna' ? ['ninguna'] : [...actual.filter((x) => x !== 'ninguna'), v];
+    S.a[q.id] = actual;
+    if (q.id === 'hecho') { render(); return; }
+    for (const inp of caja.querySelectorAll('input')) inp.checked = actual.includes(inp.value);
+  }, true));
+  if (q.tipo === 'texto') {
+    const inp = el('input', { type: 'text', id: `in-${q.id}`, maxlength: 140, value: S.a[q.id] || '' });
+    inp.addEventListener('change', () => {
+      const t = inp.value.trim();
+      if (q.filtrar) { const r = L.revisar(t); if (!r.limpio) { err.textContent = L.mensaje(r); err.hidden = false; inp.value = ''; S.a[q.id] = ''; return; } }
+      err.hidden = true; S.a[q.id] = t;
+    });
+    caja.append(inp);
+  }
+  if (q.tipo === 'minutos') {
+    const num = el('input', { type: 'number', id: `in-${q.id}`, min: 0, max: 600, inputmode: 'numeric', 'aria-label': 'Minutos', value: Number.isFinite(S.a[q.id]) ? S.a[q.id] : '' , disabled: S.a[q.id] === null });
+    const nose = el('input', { type: 'checkbox', id: `nose-${q.id}`, checked: S.a[q.id] === null });
+    num.addEventListener('change', () => { const v = Number(num.value); S.a[q.id] = num.value !== '' && Number.isFinite(v) && v >= 0 ? v : undefined; });
+    nose.addEventListener('change', () => { num.disabled = nose.checked; if (nose.checked) { num.value = ''; S.a[q.id] = null; } else S.a[q.id] = undefined; });
+    caja.append(el('div', { class: 'minutos' }, num, el('span', { text: 'minutos' }), el('label', { class: 'opt', for: `nose-${q.id}` }, nose, el('span', { text: 'No sé' }))));
+  }
+  caja.append(err);
+  return caja;
+}
+
+function bloqueContacto() {
+  const ok = el('input', { type: 'checkbox', id: 'contactoAcepta', checked: S.contacto.acepta });
+  const correo = el('input', { type: 'email', id: 'contactoCorreo', placeholder: 'Opcional: un correo distinto al de tu cuenta', value: S.contacto.correo, disabled: !S.contacto.acepta });
+  ok.addEventListener('change', () => { S.contacto.acepta = ok.checked; correo.disabled = !ok.checked; if (!ok.checked) { correo.value = ''; S.contacto.correo = ''; } });
+  correo.addEventListener('change', () => { S.contacto.correo = correo.value.trim(); });
+  return el('fieldset', { class: 'q' }, el('legend', { text: '¿Quieres que el CoE de IA te contacte?' }),
+    el('p', { class: 'ayuda', text: 'Si aceptas, tu nombre aparece en el mapa del CoE junto a tu perfil. Si no, tu respuesta cuenta solo en las cifras por dependencia.' }),
+    el('label', { class: 'opt', for: 'contactoAcepta' }, ok, el('span', { text: 'Sí, pueden contactarme' })), correo);
+}
+
+function avisoFaltan(lista, nombres) {
+  return el('div', { class: 'err', role: 'alert', text: `Falta responder: ${lista.map((id) => nombres[id]).join(' · ')}.` });
+}
+
+function renderParteA(main) {
+  main.append(pasos('a'), el('h2', { text: 'Parte 1. Lo que haces hoy con IA' }));
+  const lista = L.preguntasA(S.a);
+  lista.forEach((q, i) => main.append(pregunta(q, i, lista.length)));
+  const conB = L.muestraParteB(S.a);
+  if (!conB) main.append(bloqueContacto());
+  if (S.faltan.length) main.append(avisoFaltan(S.faltan, Object.fromEntries(lista.map((q, i) => [q.id, `pregunta ${i + 1}`]))));
+  main.append(el('div', { class: 'acts' },
+    el('button', { class: 'btn pri', type: 'button', text: conB ? 'Seguir a la parte 2' : 'Ver mi perfil', onclick: () => {
+      S.faltan = L.faltantesA(S.a);
+      if (S.faltan.length) { render(); $(`q-${S.faltan[0]}`)?.scrollIntoView({ block: 'center' }); return; }
+      if (conB) irA('b'); else terminar();
+    } }),
+    el('button', { class: 'btn', type: 'button', text: 'Volver', onclick: () => irA('inicio') })));
+}
+
+function renderParteB(main) {
+  main.append(pasos('b'), el('h2', { text: 'Parte 2. Los requisitos del rol' }),
+    el('p', { class: 'lead', text: 'Estas 5 preguntas revisan los requisitos del rol: conocer el proceso, tolerar que algo falle, contar con el respaldo de tu jefe, tener criterio con los datos y comprometerte con tiempo.' }));
+  L.PARTE_B.forEach((q, i) => {
+    const caja = el('fieldset', { class: `q${S.faltan.includes(q.id) ? ' falta' : ''}`, id: `q-${q.id}` },
+      el('span', { class: 'num', text: `${i + 1} de ${L.PARTE_B.length} · ${q.requisito}` }), el('legend', { text: q.pregunta }));
+    if (q.tipo === 'ejercicio') {
+      caja.append(el('p', { class: 'ayuda', text: 'Verde: se puede usar. Amarillo: se puede con revisión de datos. Rojo: no se usa.' }));
+      for (const d of L.EJERCICIO_DATOS) {
+        caja.append(el('div', { class: 'uso' }, el('span', { text: d.uso }),
+          el('div', { class: 'chips', role: 'radiogroup', 'aria-label': d.uso }, ...L.COLORES.map(([v, t]) => {
+            const inp = el('input', { type: 'radio', name: `datos-${d.id}`, id: `datos-${d.id}-${v}`, value: v, checked: S.b.datos[d.id] === v });
+            inp.addEventListener('change', () => { S.b.datos[d.id] = v; });
+            return el('label', { class: `chip ${v}`, for: `datos-${d.id}-${v}` }, inp, t);
+          }))));
+      }
+    } else caja.append(opciones(`b-${q.id}`, q.opciones, S.b[q.id], (v) => { S.b[q.id] = v; }));
+    main.append(caja);
+  });
+  main.append(bloqueContacto());
+  if (S.faltan.length) main.append(avisoFaltan(S.faltan, Object.fromEntries(L.PARTE_B.map((q, i) => [q.id, `pregunta ${i + 1}`]))));
+  main.append(el('div', { class: 'acts' },
+    el('button', { class: 'btn pri', type: 'button', text: 'Ver mi perfil', onclick: () => {
+      S.faltan = L.faltantesB(S.b);
+      if (S.faltan.length) { render(); $(`q-${S.faltan[0]}`)?.scrollIntoView({ block: 'center' }); return; }
+      terminar();
+    } }),
+    el('button', { class: 'btn', type: 'button', text: 'Volver a la parte 1', onclick: () => irA('a') })));
+}
+
+async function terminar() {
+  S.reg = L.registro(S.a, S.b, S.contacto);
+  S.guardado = S.db && S.uid ? 'guardando' : 'sin_cuenta';
+  irA('resultado');
+  if (!(S.db && S.uid)) return;
+  try { await S.db.doc(`respuestas/${S.uid}`).set(JSON.parse(JSON.stringify(S.reg))); S.guardado = 'ok'; }
+  catch (e) { S.guardado = e?.code === 'invalid_argument' ? 'sin_permiso' : 'error'; }
+  if (S.vista === 'resultado' && S.tab === 'responder') render();
+}
+
+const TEXTO_GUARDADO = {
+  guardando: ['info', 'Guardando tu respuesta…'],
+  ok: ['ok', 'Tu respuesta llegó al CoE de IA.'],
+  sin_cuenta: ['warn', 'Tu respuesta no se guardó: abre este enlace en claude.ai con tu cuenta para que llegue al CoE de IA.'],
+  sin_permiso: ['warn', 'Tu respuesta no se guardó: tu acceso a esta página es solo de lectura. Pide al CoE de IA acceso de Colaborador.'],
+  error: ['warn', 'No se pudo guardar tu respuesta. Revisa tu conexión y vuelve a intentarlo desde «Responder de nuevo».'],
+};
+
+function renderResultado(main) {
+  const r = S.reg; if (!r) return irA('inicio');
+  const p = L.PERFILES[r.perfil];
+  main.append(el('div', { class: 'ficha' },
+    el('p', { class: 'kicker', text: 'Tu perfil' }),
+    el('div', { class: 'perfil' }, el('h2', { text: p.nombre }), el('span', { class: 'papel', text: `Papel en la red: ${p.papel}` })),
+    el('p', { class: 'lead', text: p.mensaje }),
+    el('div', { class: 'escalera', 'aria-label': 'Los tres perfiles' }, ...L.ORDEN_PERFILES.map((k) =>
+      el('div', { class: `peldano${k === r.perfil ? ' yo' : ''}` }, el('b', { text: L.PERFILES[k].nombre }), L.PERFILES[k].papel))),
+    el('dl', { class: 'par' },
+      el('dt', { text: 'Por qué este perfil' }), el('dd', { text: r.regla }),
+      el('dt', { text: 'Lo que te ofrecemos' }), el('dd', { text: p.ofrecemos }))));
+  const sen = L.senales(r.a, r.perfil);
+  if (sen.length) main.append(el('div', { class: 'box info' }, el('b', { text: 'También notamos' }), el('ul', { class: 'promesas' }, ...sen.map((s) => el('li', { text: s.paraTi })))));
+  if (r.b) {
+    const ev = L.evaluarParteB(r.b), rb = L.RESULTADOS_B[ev.resultado];
+    main.append(el('div', { class: 'q' }, el('h3', { text: `Requisitos del rol: ${rb.nombre}` }), el('p', { text: rb.mensaje }),
+      el('ul', { class: 'req' }, ...ev.requisitos.map((q) => el('li', {}, el('span', {}, el('b', { text: q.requisito }), ` · ${q.detalle}`), el('span', { class: `estado ${q.estado}`, text: { cumple: 'Cumple', duda: 'En duda', falta: 'Falta' }[q.estado] }))))));
+    const fallos = L.EJERCICIO_DATOS.filter((d) => r.b.datos?.[d.id] !== d.correcta);
+    if (fallos.length) main.append(el('div', { class: 'box warn' }, el('b', { text: 'Sobre los datos' }), el('ul', { class: 'promesas' }, ...fallos.map((d) => el('li', { text: `${d.uso}: ${d.correcta}. ${d.porque}` })))));
+  }
+  const g = TEXTO_GUARDADO[S.guardado];
+  if (g) main.append(el('div', { class: `box ${g[0]}`, text: g[1] }));
+  main.append(el('div', { class: 'acts' }, el('button', { class: 'btn', type: 'button', text: 'Responder de nuevo', onclick: () => { S.a = { ...r.a }; S.b = r.b ? JSON.parse(JSON.stringify(r.b)) : { datos: {} }; S.contacto = { acepta: r.contacto, correo: r.correo || '' }; irA('a'); } })));
+}
+
+/* ---------- Mapa del CoE (solo Editores) ---------- */
+function renderMapa(main) {
+  main.append(el('h2', { text: 'Mapa de perfiles' }), el('p', { class: 'lead', text: 'Quiénes respondieron, en qué perfil quedaron y a quiénes buscar primero para la ola 1. Los nombres aparecen solo cuando la persona aceptó que la contacten.' }));
+  if (S.mapaError) { main.append(el('div', { class: 'box warn', text: 'No se pudieron leer las respuestas. Revisa que tu acceso a esta página sea de Editor.' })); return; }
+  const regs = S.respuestas, m = L.mapa(regs.map((x) => x.r));
+  main.append(el('div', { class: 'metricas' }, ...[['Respuestas', m.respuestas], ['Champions mentores', m.total.mentor], ['Champions', m.total.champion], ['Curiosos', m.total.curioso], ['Prioridad para la ola 1', regs.filter((x) => (x.r.senales || []).includes('ola')).length]].map(([k, v]) => el('div', { class: 'metrica' }, el('span', { text: k }), el('b', { text: String(v) })))));
+  if (!regs.length) { main.append(el('div', { class: 'vacio', text: 'Todavía no hay respuestas. Cuando alguien responda, aparece aquí con su perfil y su dependencia.' })); return; }
+  main.append(el('h3', { text: 'Por dependencia' }), el('div', { class: 'tabla' }, el('table', {},
+    el('thead', {}, el('tr', {}, ...[['Dependencia', ''], ['Champion mentor', 'n'], ['Champion', 'n'], ['Curioso', 'n'], ['Solo información', 'n'], ['Prioridad ola 1', 'n'], ['Total', 'n']].map(([t, c]) => el('th', { class: c, text: t })))),
+    el('tbody', {}, ...m.dependencias.map((d) => el('tr', {}, el('td', { text: d.dependencia }), ...[d.mentor, d.champion, d.curioso, d.informacion, d.ola, d.total].map((n) => el('td', { class: 'n', text: String(n) }))))))));
+  const lista = (titulo, filtro, vacio) => {
+    const xs = regs.filter(filtro);
+    main.append(el('h3', { text: `${titulo} (${xs.length})` }));
+    if (!xs.length) { main.append(el('p', { class: 'status', text: vacio })); return; }
+    main.append(el('div', { class: 'candidatos' }, ...xs.map(({ uid, r }) => el('article', { class: 'cand' },
+      el('h3', { 'data-uid': r.contacto ? uid : null, text: r.contacto ? '…' : 'Sin contacto' }),
+      el('span', { class: 'status', text: `${r.a?.dependencia || 'Sin dependencia'} · ${L.PERFILES[r.perfil]?.nombre}` }),
+      r.a?.tarea ? el('span', { text: `Tarea: ${r.a.tarea}` }) : null,
+      r.resultadoB ? el('span', {}, el('b', { text: L.RESULTADOS_B[r.resultadoB].nombre }), r.requisitosAbiertos?.length ? ` · revisar: ${r.requisitosAbiertos.map((id) => L.PARTE_B.find((q) => q.id === id)?.requisito.toLowerCase()).join(', ')}` : '') : null,
+      r.correo ? el('span', { class: 'status', text: r.correo }) : null))));
+  };
+  lista('Champions mentores', ({ r }) => r.perfil === 'mentor', 'Nadie todavía.');
+  lista('Prioridad para la ola 1', ({ r }) => (r.senales || []).includes('ola'), 'Nadie todavía.');
+  lista('Influencia sin cargo', ({ r }) => (r.senales || []).includes('influencia') && !(r.senales || []).includes('ola'), 'Nadie todavía.');
+  if (S.user?.profiles) {
+    const ids = [...main.querySelectorAll('[data-uid]')].map((n) => n.dataset.uid);
+    if (ids.length) S.user.profiles([...new Set(ids)]).then((ps) => { for (const n of main.querySelectorAll('[data-uid]')) n.textContent = ps[n.dataset.uid]?.name || 'Persona sin nombre visible'; }).catch(() => {});
+  }
+}
+
+$('tabResponder').addEventListener('click', () => { S.tab = 'responder'; render(); });
+$('tabMapa').addEventListener('click', () => { S.tab = 'mapa'; render(); });
+$('pie').textContent = `Versión ${L.VERSION} · borrador para validar en la ola 1. Las reglas del perfil están en el documento del assessment.`;
+render();
+
+/* ---------- Cuenta y base de datos ---------- */
+(async () => {
+  const cl = window.claude;
+  if (!cl?.use) return;
+  const [user, db] = await Promise.all(['user', 'db'].map((n) => cl.use(n).catch(() => null)));
+  S.user = user;
+  S.uid = user ? await user.id().catch(() => null) : null;
+  if (!db || !S.uid) return;
+  S.db = db;
+  try { const d = await db.doc(`respuestas/${S.uid}`).get(); if (d.exists) { S.reg = JSON.parse(JSON.stringify(d.data())); S.guardado = 'ok'; } } catch { /* sin respuesta previa */ }
+  if (S.vista === 'inicio' && S.tab === 'responder') render();
+  const coe = await user.canEdit().catch(() => false);
+  if (!coe) return;
+  S.esCoe = true; $('tabs').hidden = false;
+  db.collection('respuestas').onSnapshot((snap) => {
+    S.respuestas = snap.docs.map((d) => ({ uid: d.id, r: JSON.parse(JSON.stringify(d.data())) }));
+    if (S.tab === 'mapa') render();
+  }, () => { S.mapaError = true; if (S.tab === 'mapa') render(); });
+})();
+</script>
+
+</body></html>
