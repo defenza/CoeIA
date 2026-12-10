@@ -4,7 +4,7 @@ Páginas del CoE de IA, copiadas tal como están publicadas en claude.ai el 10 d
 
 | Carpeta | Página | Versión publicada |
 |---|---|---|
-| `paginas/experimentar/` | experImentAr: guía para proponer y medir un experimento con IA | 1794023523-3e37 |
+| `paginas/experimentar/` | experImentAr: guía para proponer y medir un experimento con IA | 1796944059-b801 |
 | `paginas/demo-experimentar/` | Demo de experImentAr con un caso ficticio y el tablero del CoE | 1794257645-ce18 |
 | `paginas/assessment-champions/` | Assessment de perfiles de Champion: curioso, Champion y Champion mentor | 1795724494-f5bb |
 
@@ -14,7 +14,7 @@ Cada página es un solo `index.html`. Fuera de claude.ai se abre y se responde, 
 
 | Ruta | Qué es |
 |---|---|
-| `paginas/experimentar/` | La guía **con** el acompañamiento del CoE (etapa de Prueba, cupos, tablero). Todavía no está publicada: en claude.ai sigue la versión sin acompañamiento. |
+| `paginas/experimentar/` | La guía con el acompañamiento del CoE (etapa de Prueba, cupos, tablero). Publicada en claude.ai el 10 de diciembre de 2026, versión 1796944059-b801. |
 | `paginas/*/declaracion.json` | Los permisos que cada página declara en claude.ai. |
 | `entregables/champions/` | Perfil de Champion, assessment y cómo encontrar Champions. |
 | `entregables/comite/` | Láminas para el Comité (`laminas-comite.pptx`) y el script que las genera. |
@@ -27,8 +27,8 @@ npm test                 # lógica de la guía y del assessment (node --test)
 npm run test:navegador   # guía con una cuenta simulada de claude.ai, y la demo (requiere Playwright)
 ```
 
-## Antes de publicar la guía con acompañamiento
+## Después de publicar la guía con acompañamiento
 
-1. Declarar en claude.ai los permisos de `paginas/experimentar/declaracion.json` (reglas de `seguimiento`). Hoy la guía publicada no tiene reglas.
-2. Publicar `paginas/experimentar/index.html` sobre la guía.
-3. Dar acceso de Colaborador a quienes proponen experimentos, y de Editor al equipo del CoE.
+- Las reglas de `seguimiento` ya están declaradas (`paginas/experimentar/declaracion.json`).
+- Falta dar acceso de Colaborador a quienes proponen experimentos y de Editor al equipo del CoE.
+- Falta probarla con cuentas reales: hasta ahora se probó con una cuenta simulada.
